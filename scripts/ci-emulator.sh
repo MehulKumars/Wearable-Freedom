@@ -5,6 +5,7 @@ apks=$1 out=$2
 package=io.github.mehulkumars.wearablefreedom.debug
 device=00:11:22:33:44:55
 mkdir -p "$out"
+api=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
 trap 'adb logcat -d > "$out/logcat.txt" 2>/dev/null || true' EXIT
 
 adb install -r "$apks/app-debug.apk"
@@ -25,17 +26,18 @@ expect() {
     echo "calls.sh $* -> $got"
     [[ $got == "$wanted" ]] || { echo "FAILED: wanted '$wanted'"; exit 1; }
 }
-scripts/calls.sh list
-expect "calls on" status "$device"
-expect "calls off" off "$device"
-expect "calls off" status "$device"
-expect "calls on" on "$device"
-
-echo "== Android keeps the switch after Bluetooth restarts =="
-expect "calls off" off "$device"
-adb shell svc bluetooth disable; sleep 6
-adb shell svc bluetooth enable; sleep 12
-expect "calls off" status "$device"
+# The device is not paired, because an emulator has nothing to pair with. Android forgets the
+# switch of an unpaired device when Bluetooth stops, so remembering cannot be tested here.
+if (( api >= 33 )); then
+    scripts/calls.sh list
+    expect "calls on" status "$device"
+    expect "calls off" off "$device"
+    expect "calls off" status "$device"
+    expect "calls on" on "$device"
+else
+    ! scripts/calls.sh status "$device" 2>&1 | tee "$out/refused.txt"
+    grep -q "by hand" "$out/refused.txt"
+fi
 
 echo "== The app opens and the screen works =="
 adb shell pm grant "$package" android.permission.BLUETOOTH_CONNECT
@@ -45,6 +47,22 @@ adb exec-out screencap -p > "$out/0-app.png"
 adb shell pidof "$package" || { echo "FAILED: the app is not running"; exit 1; }
 adb shell am force-stop "$package"
 
-adb shell am instrument -w "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee "$out/tests.txt"
+runner=$package.test/androidx.test.runner.AndroidJUnitRunner
+tests=io.github.mehulkumars.wearablefreedom
+adb shell am instrument -w -e class "$tests.MainScreenTest" "$runner" | tee "$out/tests.txt"
 adb pull "/sdcard/Android/data/$package/files/pictures/." "$out" || true
 grep -q '^OK (' "$out/tests.txt"
+
+if (( api >= 33 )); then
+    echo "== The app moves the switch through Shizuku =="
+    adb install -r "$apks"/shizuku*.apk
+    adb shell pm grant "$package" moe.shizuku.manager.permission.API_V23
+    library=$(adb shell pm path moe.shizuku.privileged.api | tr -d '\r' | sed -n 's/^package:\(.*\)\/base.apk$/\1/p')/lib/x86_64/libshizuku.so
+    adb shell "$library" | tail -n 5
+    sleep 3
+    adb shell am instrument -w -e class "$tests.ShizukuTest" "$runner" | tee "$out/shizuku.txt"
+    if ! grep -q '^OK (' "$out/shizuku.txt"; then
+        adb logcat -d | grep -iE 'shizuku|wearablefreedom|CallsSwitch|app_process|AndroidRuntime' | tail -n 150
+        exit 1
+    fi
+fi

@@ -7,6 +7,7 @@ import android.bluetooth.BluetoothProfile
 import android.content.AttributionSource
 import android.content.Context
 import android.content.ContextWrapper
+import android.os.Build
 import android.os.Process
 import java.io.Closeable
 import java.lang.reflect.InvocationTargetException
@@ -59,8 +60,15 @@ internal class CallsSwitch private constructor(
         private const val SHELL_PACKAGE = "com.android.shell"
         private const val ROOT_PACKAGE = "root"
 
+        /** The first Android version whose shell may move the switch. */
+        const val FIRST_ANDROID = Build.VERSION_CODES.TIRAMISU
+
         /** Must not run on the main thread, which delivers the answer this waits for. */
         fun open(): CallsSwitch {
+            // Android 12 knows the switch but does not let the shell near it.
+            check(Build.VERSION.SDK_INT >= FIRST_ANDROID || Process.myUid() == Process.ROOT_UID) {
+                "Android 12 only lets you move this switch by hand, in Bluetooth settings"
+            }
             registerBluetoothServices()
             val context = ShellContext(systemContext())
             val adapter = BluetoothAdapter::class.java
