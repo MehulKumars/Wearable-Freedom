@@ -98,7 +98,7 @@ fun DevicesScreen(state: UiState, actions: Actions, openDevice: (String) -> Unit
         Spacer(Modifier.height(16.dp))
         val ready = state.allowed && state.bluetoothOn && state.devices.isNotEmpty()
         Column(Modifier.padding(horizontal = EDGE), verticalArrangement = Arrangement.spacedBy(12.dp)) { Todo(state, actions) }
-        if (!state.allowed) {
+        if (!state.allowed || state.loaded && state.bluetoothOn && state.devices.isEmpty()) {
             Heading(stringResource(R.string.example), Modifier.padding(start = EDGE, end = EDGE, top = 28.dp))
             Board(exampleState(), actions, openDevice = null)
         }
@@ -214,7 +214,7 @@ fun ShizukuNotice(state: ShizukuState, actions: Actions) = when (state) {
     )
 }
 
-/** What the app is about, for somebody who has not let it see their own devices yet. */
+/** What the app is about, for somebody whose own devices it cannot show yet. */
 @Composable
 private fun exampleState(): UiState {
     val devices = listOf(DeviceKind.EARPHONES, DeviceKind.WATCH, DeviceKind.CAR).map { kind ->

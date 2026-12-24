@@ -102,7 +102,7 @@ if (( api >= 34 )); then
     wait_for 15 eval '! running' || adb shell am crash "$package" || true
     sleep 2
     running && echo "Android keeps the app running, so this proves nothing"
-    link=$(adb shell cmd companiondevice list 0 | tr -d '\r' | grep -i "$package" | grep -i "$device" | sed -n 's/.*[iI][dD]=\([0-9]*\).*/\1/p;s/^\([0-9]\+\) .*/\1/p' | head -n 1)
+    link=$(adb shell cmd companiondevice list 0 | tr -d '\r' | grep -i "$package" | grep -i "$device" | grep -oE '(^| )[0-9]+( |$)' | tr -d ' ' | head -n 1)
     adb shell cmd companiondevice list 0
     if [[ -n $link ]]; then
         adb shell cmd companiondevice simulate-device-appeared "$link" || adb shell cmd companiondevice simulate-device-event "$link" 2 || true
