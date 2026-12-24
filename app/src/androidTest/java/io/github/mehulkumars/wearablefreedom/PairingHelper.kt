@@ -44,8 +44,9 @@ object PairingHelper {
         return when (command) {
             "pair" -> {
                 val pair = type.getMethod("createBond", Int::class.javaPrimitiveType)
-                wait {
-                    // Android refuses while it is still busy with the device before this one.
+                wait(seconds = 90) {
+                    // After pairing a device Android looks for its Bluetooth LE side for half a minute,
+                    // and until then it refuses to pair the next one.
                     if (device.bondState == BluetoothDevice.BOND_NONE) pair.invoke(device, BluetoothDevice.TRANSPORT_BREDR)
                     runCatching { device.setPairingConfirmation(true) }
                     device.bondState == BluetoothDevice.BOND_BONDED
@@ -66,8 +67,8 @@ object PairingHelper {
         }
     }
 
-    private fun wait(done: () -> Boolean): Boolean {
-        repeat(60) {
+    private fun wait(seconds: Int = 30, done: () -> Boolean): Boolean {
+        repeat(seconds * 2) {
             if (done()) return true
             Thread.sleep(500)
         }

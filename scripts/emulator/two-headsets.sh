@@ -61,12 +61,7 @@ earphones=$(awk '$2 == "ready" {print $3}' "$out/earphones.log")
 echo "watch $watch, earphones $earphones"
 adb shell svc bluetooth enable; sleep 5
 for d in watch earphones; do
-    adb logcat -c
     echo "pair $d: $(helper pair "${!d}")"
-    grep -q ' connected' "$out/$d.log" || {
-        adb logcat -d | grep -E 'BluetoothBondStateMachine|bt_btif|bt_btm|bt_sec|btif_dm|bluetooth.*(bond|pair|sdp|btm|sec|acl)|bt_stack|BluetoothServiceJni' | cut -c1-240 | tail -n 90
-        grep -vE 'ACL Packet|sniff' /tmp/android-*/netsimd/netsim_stderr.log | tail -n 40 | cut -c1-220
-    }
 done
 for d in earphones watch; do echo "connect $d: $(helper connect "${!d}")"; done
 sleep 2
@@ -79,7 +74,8 @@ hang_up
 
 say "Link the watch, by tapping through Android's own prompt"
 adb shell pm grant "$package" android.permission.BLUETOOTH_CONNECT
-adb shell am start -W -n "$package/$name.ui.MainActivity" > /dev/null; sleep 5
+adb shell am start -W -n "$package/$name.ui.MainActivity" > /dev/null; sleep 8
+tap "Wait" > /dev/null && sleep 5  # a slow emulator complains about its own home screen
 picture 1-app
 tap "Link Pretend Watch"; sleep 6
 picture 2-prompt
@@ -89,6 +85,10 @@ adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1; adb shell cat /s
 adb shell input swipe 540 1700 540 900 300; sleep 1; adb shell input swipe 540 1700 540 900 300; sleep 1
 tap "Allow|ALLOW" || true; sleep 4
 picture 3-linked
+if ! adb shell cmd appops get "$package" MANAGE_ONGOING_CALLS | grep -q allow; then
+    fail "linking through the prompt"
+    adb shell cmd companiondevice associate 0 "$package" "$watch" android.app.role.COMPANION_DEVICE_WATCH; sleep 3
+fi
 echo "right to manage calls: $(adb shell cmd appops get "$package" MANAGE_ONGOING_CALLS | tr -d '\r' | tr '\n' ' ')"
 echo "permissions granted:"
 adb shell dumpsys package "$package" | tr -d '\r' | grep -E 'android\.permission\.[A-Z_]+: granted=true' | sort -u
