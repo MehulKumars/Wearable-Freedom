@@ -111,7 +111,6 @@ if (( api >= 34 )); then
         adb shell cmd companiondevice simulate-device-appeared "$link" || adb shell cmd companiondevice simulate-device-event "$link" 2 || true
         wait_for 15 running || give_up "the app did not wake up"
         echo "awake: process $(adb shell pidof "$package")"
-        adb shell dumpsys activity services "$package" | grep -A3 PresenceService | head -n 8
         adb shell cmd companiondevice simulate-device-disappeared "$link" || true
     else
         echo "FAILED: no link to try"; exit 1
