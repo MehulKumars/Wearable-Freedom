@@ -9,4 +9,7 @@ interface ICallsSwitch {
 
     // Moves one switch and returns whether it ended up where it was asked to be.
     boolean set(String address, boolean on) = 2;
+
+    // Connects or disconnects a device. True means that Android accepted the request.
+    boolean connect(String address, boolean connect) = 3;
 }
