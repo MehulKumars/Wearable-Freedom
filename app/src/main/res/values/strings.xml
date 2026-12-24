@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Wearable Freedom</string>
+
+    <string name="title">Who gets your calls?</string>
+    <string name="subtitle">Android gives calls to whichever device connected last. Choose what happens instead.</string>
+
+    <string name="connected">Connected</string>
+    <string name="not_connected">Not connected</string>
+    <string name="change">Change</string>
+    <string name="cancel">Cancel</string>
+    <string name="open_bluetooth">Open Bluetooth settings</string>
+
+    <string name="choose_title">Calls on %1$s</string>
+    <string name="rule_always">Takes calls</string>
+    <string name="rule_always_meaning">Calls can always go to this device.</string>
+    <string name="rule_when_free">Takes calls when it is alone</string>
+    <string name="rule_when_free_meaning">Gives calls up while a device marked “Takes calls” is connected, and takes them back afterwards.</string>
+    <string name="rule_never">Never takes calls</string>
+    <string name="rule_never_meaning">Stays connected for everything else. With the maker’s own app, a watch may also stop showing who is calling.</string>
+    <string name="rule_leave_alone">Leave as it is</string>
+    <string name="rule_leave_alone_meaning">Android decides, as it does without this app.</string>
+
+    <string name="allow_title">Let the app see your devices</string>
+    <string name="allow_text">The app needs the Nearby devices permission to list your watch and earphones. It has no internet access, so the list cannot leave this phone.</string>
+    <string name="allow_button">Allow</string>
+    <string name="bluetooth_off_title">Bluetooth is off</string>
+    <string name="bluetooth_off_text">Turn it on to see your devices.</string>
+    <string name="no_devices_title">No devices that take calls</string>
+    <string name="no_devices_text">Pair your watch or earphones in Bluetooth settings, then come back.</string>
+
+    <string name="shizuku_ready">The app can move the calls switch for you.</string>
+    <string name="shizuku_missing_title">Moving the switch by itself needs Shizuku</string>
+    <string name="shizuku_missing_text">Android keeps the calls switch for its own settings. Shizuku is a free app that lends this app the right to move it, without rooting the phone. Without it, you can still choose here and move the switch by hand.</string>
+    <string name="shizuku_missing_button">Get Shizuku</string>
+    <string name="shizuku_stopped_title">Shizuku is not running</string>
+    <string name="shizuku_stopped_text">Open it and start it. It usually stops when the phone restarts.</string>
+    <string name="shizuku_stopped_button">Open Shizuku</string>
+    <string name="shizuku_permission_title">Let this app use Shizuku</string>
+    <string name="shizuku_permission_text">The app uses it to read and move the calls switch, and for nothing else.</string>
+    <string name="shizuku_permission_button">Allow</string>
+
+    <string name="by_hand_off">Not done yet. In Bluetooth settings, tap the gear next to this device and turn Phone calls off.</string>
+    <string name="by_hand_on">Not done yet. In Bluetooth settings, tap the gear next to this device and turn Phone calls on.</string>
+    <string name="by_hand_done">I have done this</string>
+
+    <string name="after_call_title">Waiting for the call to end</string>
+    <string name="after_call_text">Changing it now would pull the call to another device.</string>
+    <string name="no_partner_title">Nothing to give way to yet</string>
+    <string name="no_partner_text">Set your earphones to “Takes calls”. The other device then makes way for them.</string>
+    <string name="failed_title">The switch did not move</string>
+    <string name="failed_text">You can move it by hand in Bluetooth settings. Android said: %1$s</string>
+
+    <string name="put_back">Put everything back</string>
+    <string name="put_back_text">Turns calls on again for every device. Do this before you remove the app, because Android remembers the switch.</string>
+
+    <string name="reminder_channel">Needs your attention</string>
+    <string name="reminder_title">Calls may go to the wrong device</string>
+    <string name="reminder_text">Shizuku has stopped, so the app cannot switch calls between your devices. Tap to fix it.</string>
+</resources>
