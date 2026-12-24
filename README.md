@@ -2,6 +2,10 @@
 
 Use your watch, earphones and car on your terms. You choose who gets your calls and what happens when a device connects. No maker's app, no root, no account, no internet access.
 
+[![Dragging a headset in front of a watch, building a rule from When, Only if and Then, and switching to dark mode](docs/pictures/demo.gif)](docs/demo.mp4)
+
+**[Watch the whole demo](docs/demo.mp4)** (55 seconds, with sound). It shows the app's real screens with made-up devices.
+
 | | | |
 | --- | --- | --- |
 | ![The main screen: calls go to the earphones, the watch is next](docs/pictures/devices.jpg) | ![The list of rules](docs/pictures/rules.jpg) | ![A rule: when the earphones connect, only at night, set the volume and play music](docs/pictures/rule.jpg) |
@@ -120,7 +124,7 @@ The sound can be on the watch for up to half a second before it moves to the ear
 ./gradlew testDebugUnitTest assemblePreview
 ```
 
-You need JDK 17 or newer and the Android SDK. Test builds are signed with the public key in `app/debug.keystore`, so only install them from a place you trust. The tests also draw every screen into `app/build/pictures`.
+You need JDK 17 or newer and the Android SDK. Test builds are signed with the public key in `app/debug.keystore`, so only install them from a place you trust. The tests also draw every screen into `app/build/pictures`. Everything the demo video is made of is on the [`demo-video`](../../tree/demo-video/demo) branch.
 
 | Folder | What is in it |
 | --- | --- |
