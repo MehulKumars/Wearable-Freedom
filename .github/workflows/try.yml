@@ -67,7 +67,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [31, 34, 36]
+        api: ["34", "35", "37.0"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -100,4 +100,40 @@ jobs:
           for f in sorted(glob.glob('out/*.png')):
               i=Image.open(f).convert('RGB'); i.thumbnail((700, 1000)); b=io.BytesIO(); i.save(b,'JPEG',quality=80)
               print('PICTURE', os.path.basename(f)[:-4]+'-${{ matrix.api }}', base64.b64encode(b.getvalue()).decode(), 'END')
+          PY
+  headsets:
+    needs: try
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apks
+          path: apks
+      - run: pip install --quiet "bumble[android]==0.0.236" pillow
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        continue-on-error: true
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          cores: 4
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -packet-streamer-endpoint default
+          script: scripts/emulator/two-headsets.sh apks out
+      - run: |
+          python3 - <<'PY'
+          import base64, glob, io, os
+          from PIL import Image
+          for f in sorted(glob.glob('out/*.png')):
+              i=Image.open(f).convert('RGB'); i.thumbnail((700, 1000)); b=io.BytesIO(); i.save(b,'JPEG',quality=80)
+              print('PICTURE', 'headsets-'+os.path.basename(f)[:-4], base64.b64encode(b.getvalue()).decode(), 'END')
           PY

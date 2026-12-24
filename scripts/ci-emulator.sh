@@ -73,7 +73,11 @@ adb exec-out screencap -p > "$out/0-app.png"
 running || give_up "the app is not running"
 
 echo "== Android tells the app about a call once the watch is linked, and a rule runs in the background =="
-adb shell cmd role add-role-holder --user 0 android.app.role.COMPANION_DEVICE_WATCH "$package"
+link_watch() { adb shell cmd role add-role-holder --user 0 android.app.role.COMPANION_DEVICE_WATCH "$package"; }
+# A freshly started emulator is sometimes too busy to answer.
+link_watch || { sleep 20; link_watch; } || { sleep 30; link_watch; }
+# Android 17 can apply its limits on sound in the background to every app, as it will for new ones.
+if (( api >= 37 )); then adb shell cmd audio set-enable-hardening enable; fi
 choose '{"id":"ring","name":"Ring","on":true,"when":{"kind":"callRings"},"onlyIf":[],"then":[{"kind":"setVolume","sound":"MUSIC","percent":80}]},
         {"id":"end","name":"End","on":true,"when":{"kind":"callEnds"},"onlyIf":[],"then":[{"kind":"setVolume","sound":"MUSIC","percent":20}]}'
 call_runs_rules() {
