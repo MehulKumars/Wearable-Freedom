@@ -2,6 +2,7 @@ package io.github.mehulkumars.wearablefreedom.ui
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.os.SystemClock
 import android.view.inspector.WindowInspector
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -19,10 +20,12 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.withTranslation
@@ -47,6 +50,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import java.nio.ByteBuffer
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -101,6 +105,8 @@ class DemoFilm {
         )
         val line = CallLine(order, order.associateWith { CallRule.IN_LINE })
         change(connected) { UiState(loaded = true, way = Way.LINKED, setup = Setup(line, looks, rules, shade), history = history) }
+        // The test phone thinks it is 1970, and History would not say "Today".
+        SystemClock.setCurrentTimeMillis(Instant.now().toEpochMilli())
         compose.mainClock.autoAdvance = false
         compose.setContent {
             AppTheme(state.setup.shade) {
@@ -137,7 +143,7 @@ class DemoFilm {
                 bitmap = Bitmap.createBitmap(windows.first().width, windows.first().height, Bitmap.Config.ARGB_8888)
                 bytes = ByteBuffer.allocate(bitmap.byteCount)
                 encoder = ProcessBuilder(
-                    "ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", "${bitmap.width}x${bitmap.height}", "-r", "30", "-i", "-",
+                    "ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgra", "-s", "${bitmap.width}x${bitmap.height}", "-r", "30", "-i", "-",
                     "-c:v", "libx264", "-preset", "slow", "-crf", "13", "-pix_fmt", "yuv444p", "-g", "30", "$folder/$name.mp4",
                 ).redirectErrorStream(true).redirectOutput(File(folder, "$name.log")).start()
             }
@@ -213,9 +219,9 @@ class DemoFilm {
         ui { change { it.copy(call = CallSound.OnDevice(HEADSET)) } }
         mark("call")
         hold(75)
-        ui { change { it.copy(call = null) } }
+        ui { change { it.copy(call = null, history = listOf(Entry(today(21, 42), Mark.CALL, "Moved a call to Headset", device = HEADSET))) } }
         mark("hung up")
-        hold(20)
+        hold(26)
         ui { change(setOf(WATCH)) { it } }
         mark("left")
         hold(70)
@@ -243,7 +249,7 @@ class DemoFilm {
         val slider = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)).fetchSemanticsNode().boundsInWindow
         fun at(part: Float) = Offset(slider.left + 25f + (slider.width - 50f) * part, slider.center.y)
         mark("slide")
-        drag(at(0.30f), at(0.45f), 26, settle = 4)
+        drag(at(0.30f), at(0.167f), 26, settle = 4)
         hold(16)
         mark("add")
         tap(centre(words("Add something to do")))
@@ -251,6 +257,15 @@ class DemoFilm {
         mark("play")
         tap(centre(words("Play or pause music")))
         hold(40)
+        val name = compose.onNode(hasSetTextAction())
+        mark("name")
+        tap(centre(name))
+        hold(6)
+        for (letter in "Quiet nights") {
+            name.performTextInput(letter.toString())
+            hold(2)
+        }
+        hold(16)
         mark("save")
         tap(centre(words("Save rule")))
         hold(70)
@@ -274,7 +289,7 @@ class DemoFilm {
         ui { change { it.copy(history = came) } }
         mark("connected")
         hold(14)
-        ui { change { it.copy(history = listOf(Entry(today(21, 42), Mark.RULE, "Quieter at night", "Set music volume to 45% and play music\nDone in 0.2 seconds", HEADSET)) + came) } }
+        ui { change { it.copy(history = listOf(Entry(today(21, 42), Mark.RULE, "Quiet nights", "Set music volume to 20% and play music\nDone in 0.2 seconds", HEADSET)) + came) } }
         mark("rule")
         hold(90)
         end()
