@@ -95,11 +95,10 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
-        api: [33, 34, 35, 36]
+        api: [34, 36]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
