@@ -16,6 +16,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import rikka.shizuku.Shizuku
+import java.util.UUID
 
 enum class ShizukuState {
     /** Android 12, where Shizuku has the right to move the switch only on a rooted phone. */
@@ -49,11 +50,18 @@ class ShizukuCalls(private val context: Context) {
         return state()
     }
 
-    /** Starts the service, runs [block] and stops the service again, so nothing stays behind. */
+    /**
+     * Starts the service, runs [block] and stops the service again, so nothing stays behind.
+     *
+     * Every visit gets its own tag. Shizuku's library keeps one entry per tag, and when a visit
+     * follows closely on another with the same tag, the late notice that the first service has
+     * ended also throws away the second visit's connection.
+     */
     suspend fun <T> use(block: (ICallsSwitch) -> T): T = turn.withLock {
         val args = Shizuku.UserServiceArgs(ComponentName(context, CallsSwitchService::class.java))
             .daemon(false)
             .processNameSuffix("calls")
+            .tag("calls-${UUID.randomUUID()}")
             .version(BuildConfig.VERSION_CODE)
         val connected = CompletableDeferred<ICallsSwitch>()
         val connection = object : ServiceConnection {

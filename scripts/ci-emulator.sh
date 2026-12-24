@@ -51,6 +51,12 @@ runner=$package.test/androidx.test.runner.AndroidJUnitRunner
 tests=io.github.mehulkumars.wearablefreedom
 adb shell am instrument -w -e class "$tests.MainScreenTest" "$runner" | tee "$out/tests.txt"
 adb pull "/sdcard/Android/data/$package/files/pictures/." "$out" || true
+if [[ ${PICTURES_IN_LOG:-} == "$api" ]]; then
+    for picture in "$out"/*.png; do
+        convert "$picture" -resize 540x -quality 80 /tmp/p.jpg
+        echo "PICTURE $(basename "$picture" .png)"; base64 -w 4000 /tmp/p.jpg; echo "END"
+    done
+fi
 grep -q '^OK (' "$out/tests.txt"
 
 if (( api >= 33 )); then

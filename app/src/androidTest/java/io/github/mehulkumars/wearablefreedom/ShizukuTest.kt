@@ -24,9 +24,12 @@ class ShizukuTest {
             assertTrue(switch.set(device, false))
             assertFalse(switch.read(arrayOf(device)).single())
         }
-        // A second visit starts a new process, so the position has to come from Android.
+        // Each visit starts a new process, so the position has to come from Android. Visits follow
+        // each other closely, as they do when several devices connect at once.
+        repeat(5) {
+            shizuku.use { switch -> assertFalse(switch.read(arrayOf(device)).single()) }
+        }
         shizuku.use { switch ->
-            assertFalse(switch.read(arrayOf(device)).single())
             assertTrue(switch.set(device, true))
             assertTrue(switch.read(arrayOf(device)).single())
         }
