@@ -60,7 +60,12 @@ earphones=$(awk '$2 == "ready" {print $3}' "$out/earphones.log")
 echo "watch $watch, earphones $earphones"
 adb shell svc bluetooth enable; sleep 5
 for d in watch earphones; do
+    adb logcat -c
     echo "pair $d: $(helper pair "${!d}")"
+    grep -q ' connected' "$out/$d.log" || {
+        adb logcat -d --pid="$(adb shell pidof com.google.android.bluetooth com.android.bluetooth | tr -d '\r')" | grep -vE 'AdapterProp|Metrics|BluetoothPower|gatt|Gatt|scan|Scan' | cut -c1-220 | tail -n 70
+        for l in /tmp/android-*/netsimd/*; do [[ -f $l ]] && { echo "## $l"; tail -n 25 "$l" | cut -c1-200; }; done
+    }
 done
 for d in earphones watch; do echo "connect $d: $(helper connect "${!d}")"; done
 sleep 2
@@ -79,6 +84,8 @@ tap "Link Pretend Watch"; sleep 6
 picture 2-prompt
 grep -o 'text="[^"]\+"' "$out/screen.xml" | head -n 20
 adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1; adb shell cat /sdcard/screen.xml | grep -o 'text="[^"]\+"' | head -n 20
+# Newer Android versions only enable the button after the list has been scrolled to its end.
+adb shell input swipe 540 1700 540 900 300; sleep 1; adb shell input swipe 540 1700 540 900 300; sleep 1
 tap "Allow|ALLOW" || true; sleep 4
 picture 3-linked
 echo "right to manage calls: $(adb shell cmd appops get "$package" MANAGE_ONGOING_CALLS | tr -d '\r' | tr '\n' ' ')"
