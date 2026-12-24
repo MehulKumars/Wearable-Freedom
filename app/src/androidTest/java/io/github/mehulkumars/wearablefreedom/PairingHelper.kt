@@ -43,10 +43,10 @@ object PairingHelper {
         val type = BluetoothDevice::class.java
         return when (command) {
             "pair" -> {
-                val started = type.getMethod("createBond", Int::class.javaPrimitiveType)
-                    .invoke(device, BluetoothDevice.TRANSPORT_BREDR)
-                println("pairing started: $started")
+                val pair = type.getMethod("createBond", Int::class.javaPrimitiveType)
                 wait {
+                    // Android refuses while it is still busy with the device before this one.
+                    if (device.bondState == BluetoothDevice.BOND_NONE) pair.invoke(device, BluetoothDevice.TRANSPORT_BREDR)
                     runCatching { device.setPairingConfirmation(true) }
                     device.bondState == BluetoothDevice.BOND_BONDED
                 }

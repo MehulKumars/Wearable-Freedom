@@ -60,10 +60,7 @@ earphones=$(awk '$2 == "ready" {print $3}' "$out/earphones.log")
 echo "watch $watch, earphones $earphones"
 adb shell svc bluetooth enable; sleep 5
 for d in watch earphones; do
-    adb logcat -c
     echo "pair $d: $(helper pair "${!d}")"
-    [[ $(tail -n +2 "$out/$d.log" | grep -c connected) -gt 0 ]] ||
-        adb logcat -d | grep -iE 'bond|btm|page|pairing|hci_err|gd_shim|acl' | grep -viE 'BluetoothPage|package' | cut -c1-230 | tail -n 60
 done
 for d in earphones watch; do echo "connect $d: $(helper connect "${!d}")"; done
 sleep 2
@@ -80,6 +77,8 @@ adb shell am start -W -n "$package/$name.ui.MainActivity" > /dev/null; sleep 5
 picture 1-app
 tap "Link Pretend Watch"; sleep 6
 picture 2-prompt
+grep -o 'text="[^"]\+"' "$out/screen.xml" | head -n 20
+adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1; adb shell cat /sdcard/screen.xml | grep -o 'text="[^"]\+"' | head -n 20
 tap "Allow|ALLOW" || true; sleep 4
 picture 3-linked
 echo "right to manage calls: $(adb shell cmd appops get "$package" MANAGE_ONGOING_CALLS | tr -d '\r' | tr '\n' ' ')"
