@@ -4,20 +4,20 @@
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:pathData="M4.5,6.5 a2.5,2.5 0 1 0 5,0 a2.5,2.5 0 1 0 -5,0"
-        android:strokeWidth="1.75"
+        android:pathData="M4.5,6.5 a2.5,2.5 0 1 0 5.0,0 a2.5,2.5 0 1 0 -5.0,0"
+        android:strokeWidth="2"
         android:strokeColor="#FF000000"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />
     <path
-        android:pathData="M14.5,6.5 a2.5,2.5 0 1 0 5,0 a2.5,2.5 0 1 0 -5,0"
-        android:strokeWidth="1.75"
+        android:pathData="M14.5,6.5 a2.5,2.5 0 1 0 5.0,0 a2.5,2.5 0 1 0 -5.0,0"
+        android:strokeWidth="2"
         android:strokeColor="#FF000000"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />
     <path
         android:pathData="M7,9 V15 A5,5 0 0 0 17,15 V9"
-        android:strokeWidth="1.75"
+        android:strokeWidth="2"
         android:strokeColor="#FF000000"
         android:strokeLineCap="round"
         android:strokeLineJoin="round" />

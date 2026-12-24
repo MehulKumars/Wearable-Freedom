@@ -119,14 +119,14 @@ adb shell input keyevent KEYCODE_HOME
 
 rule() {
     adb shell am force-stop "$package"
-    printf '<?xml version="1.0" encoding="utf-8"?><map><string name="%s">ALWAYS</string><string name="%s">%s</string></map>' \
-        $earphones $watch "$1" > "$out/rules.xml"
-    adb push "$out/rules.xml" /data/local/tmp/rules.xml > /dev/null
-    adb shell "run-as $package sh -c 'mkdir -p shared_prefs; cp /data/local/tmp/rules.xml shared_prefs/rules.xml'"
+    printf '{"app":"wearable-freedom","version":1,"devices":[{"address":"%s","name":"","seenAs":"Pretend Earphones","colour":0,"kind":"EARPHONES","calls":"IN_LINE"},{"address":"%s","name":"","seenAs":"Pretend Watch","colour":1,"kind":"WATCH","calls":"%s"}],"rules":[%s],"shade":"SYSTEM"}' \
+        $earphones $watch "$1" "${2:-}" > "$out/setup.json"
+    adb push "$out/setup.json" /data/local/tmp/setup.json > /dev/null
+    adb shell "run-as $package sh -c 'mkdir -p files; cp /data/local/tmp/setup.json files/setup.json'"
     adb shell am start -W -n "$package/$name.ui.MainActivity" > /dev/null; sleep 2
     adb shell input keyevent KEYCODE_HOME; sleep 1
 }
-rule WHEN_FREE
+rule IN_LINE
 
 say "With the app: answered on the phone"
 adb logcat -c
@@ -148,6 +148,15 @@ rule NEVER
 echo "disconnect: $(helper disconnect $earphones)"
 ring; answer; expect "" "the phone keeps the call"
 hang_up
+
+say "With the app: a rule for the moment the earphones connect, while the app is in the background"
+rule IN_LINE "{\"id\":\"a\",\"name\":\"Louder\",\"on\":true,\"when\":{\"kind\":\"connects\",\"device\":\"$earphones\"},\"onlyIf\":[],\"then\":[{\"kind\":\"setVolume\",\"sound\":\"RING\",\"percent\":100}]}"
+adb shell cmd media_session volume --stream 2 --set 2 > /dev/null
+echo "connect: $(helper connect $earphones)"; sleep 5
+adb shell cmd media_session volume --stream 2 --get | grep volume
+adb shell "run-as $package cat files/history.json" | tee "$out/history.json"; echo
+grep -q 'Done in' "$out/history.json" || fail "the rule for the earphones did not run"
+picture 4-after-rule
 
 say "Logs"
 for d in watch earphones; do echo "-- $d"; cat "$out/$d.log"; tail -n 5 "$out/$d.txt"; done

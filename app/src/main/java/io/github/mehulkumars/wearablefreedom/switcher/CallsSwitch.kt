@@ -3,12 +3,15 @@ package io.github.mehulkumars.wearablefreedom.switcher
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothStatusCodes
 import android.content.AttributionSource
 import android.content.Context
 import android.content.ContextWrapper
 import android.os.Build
 import android.os.Process
+import androidx.annotation.RequiresApi
 import java.io.Closeable
 import java.lang.reflect.InvocationTargetException
 import java.util.concurrent.CountDownLatch
@@ -43,6 +46,15 @@ internal class CallsSwitch private constructor(
         return isOn(address) == on
     }
 
+    /** Asks Android to connect or disconnect everything the device can do. The answer only means "I will try". */
+    fun connect(address: String, connect: Boolean): Boolean {
+        val device = adapter.getRemoteDevice(address)
+        val answer = unwrapped {
+            BluetoothDevice::class.java.getMethod(if (connect) "connect" else "disconnect").invoke(device)
+        }
+        return answer == BluetoothStatusCodes.SUCCESS
+    }
+
     fun pairedDevices(): List<BluetoothDevice> = adapter.bondedDevices.orEmpty().toList()
 
     override fun close() = adapter.closeProfileProxy(BluetoothProfile.HEADSET, headset)
@@ -71,11 +83,7 @@ internal class CallsSwitch private constructor(
             }
             registerBluetoothServices()
             val context = ShellContext(systemContext())
-            val adapter = BluetoothAdapter::class.java
-                .getDeclaredMethod("createAdapter", AttributionSource::class.java)
-                .apply { isAccessible = true }
-                .let { unwrapped { it.invoke(null, context.attributionSource) } } as BluetoothAdapter?
-                ?: error("This phone has no Bluetooth")
+            val adapter = adapterFor(context) ?: error("This phone has no Bluetooth")
             check(adapter.isEnabled) { "Bluetooth is off" }
 
             var headset: BluetoothProfile? = null
@@ -93,6 +101,20 @@ internal class CallsSwitch private constructor(
             }
             answered.await(5, TimeUnit.SECONDS)
             return CallsSwitch(adapter, headset ?: error("Android's headset settings did not answer"))
+        }
+
+        private fun adapterFor(context: Context): BluetoothAdapter? = try {
+            BluetoothAdapter::class.java
+                .getDeclaredMethod("createAdapter", AttributionSource::class.java)
+                .apply { isAccessible = true }
+                .let { unwrapped { it.invoke(null, context.attributionSource) } } as BluetoothAdapter?
+        } catch (_: NoSuchMethodException) {
+            // Android 17 no longer has it. Its Bluetooth manager makes an adapter from the context.
+            BluetoothManager::class.java
+                .getDeclaredConstructor(Context::class.java)
+                .apply { isAccessible = true }
+                .let { unwrapped { it.newInstance(context) } }
+                .adapter
         }
 
         /**
@@ -139,5 +161,9 @@ internal class CallsSwitch private constructor(
             AttributionSource.Builder(Process.myUid()).setPackageName(shellPackage).build()
 
         override fun getApplicationContext(): Context = this
+
+        /** Android's Bluetooth manager asks for a context of its own, which has to keep the shell's name. */
+        @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+        override fun createDeviceContext(deviceId: Int): Context = this
     }
 }
