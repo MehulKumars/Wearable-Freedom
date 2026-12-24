@@ -97,7 +97,7 @@ With a pretend watch and earphones on Android 14, both connected, the watch last
 | Earphones leave during a call and come back | Not measured | Watch, then earphones |
 | Watch set to never, no earphones | Not measured | Phone |
 
-The sound can be on the watch for up to half a second before it moves. In the same test, a rule for the moment the earphones connect was done 0.1 seconds later, with the app in the background. `scripts/emulator/two-headsets.sh` runs this test.
+The sound can be on the watch for up to half a second before it moves to the earphones, and for about 1.5 seconds before it moves to the phone. In the same test, a rule for the moment the earphones connect was done 0.1 seconds later, with the app in the background. `scripts/emulator/two-headsets.sh` runs this test.
 
 | Checked on every version | 12 | 12L | 13 | 14 | 15 | 16 | 17 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
