@@ -50,6 +50,7 @@ PY
 say "Two pretend headsets"
 adb install -r "$apks/app-debug.apk" > /dev/null
 adb install -r "$apks/app-debug-androidTest.apk" > /dev/null
+adb shell settings put global hide_error_dialogs 1
 adb shell svc bluetooth disable; sleep 3
 python3 "$here/headset.py" "Pretend Watch" android-netsim:name=watch "$out/watch.log" > "$out/watch.txt" 2>&1 &
 watch_process=$!
@@ -63,8 +64,8 @@ for d in watch earphones; do
     adb logcat -c
     echo "pair $d: $(helper pair "${!d}")"
     grep -q ' connected' "$out/$d.log" || {
-        adb logcat -d --pid="$(adb shell pidof com.google.android.bluetooth com.android.bluetooth | tr -d '\r')" | grep -vE 'AdapterProp|Metrics|BluetoothPower|gatt|Gatt|scan|Scan' | cut -c1-220 | tail -n 70
-        for l in /tmp/android-*/netsimd/*; do [[ -f $l ]] && { echo "## $l"; tail -n 25 "$l" | cut -c1-200; }; done
+        adb logcat -d | grep -E 'BluetoothBondStateMachine|bt_btif|bt_btm|bt_sec|btif_dm|bluetooth.*(bond|pair|sdp|btm|sec|acl)|bt_stack|BluetoothServiceJni' | cut -c1-240 | tail -n 90
+        grep -vE 'ACL Packet|sniff' /tmp/android-*/netsimd/netsim_stderr.log | tail -n 40 | cut -c1-220
     }
 done
 for d in earphones watch; do echo "connect $d: $(helper connect "${!d}")"; done
