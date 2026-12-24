@@ -145,7 +145,8 @@ private fun Pages(
         transitionSpec = {
             val deeper = targetState !is Place.On
             val arrive = if (deeper) fadeIn(tween(200)) + slideInHorizontally(tween(260)) { it / 10 } else fadeIn(tween(160))
-            arrive togetherWith fadeOut(tween(90))
+            // Every page fills the space it gets. Without this, one hops when the bar at the bottom goes away.
+            arrive togetherWith fadeOut(tween(90)) using null
         },
         label = "page",
     ) { shown ->
