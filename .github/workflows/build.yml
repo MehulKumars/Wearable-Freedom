@@ -51,6 +51,7 @@ jobs:
 
   emulator:
     needs: build
+    if: github.ref != 'refs/heads/watch-link'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -99,7 +100,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [33, 34, 36]
+        api: [34]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

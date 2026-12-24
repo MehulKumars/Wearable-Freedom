@@ -59,10 +59,13 @@ watch=$(awk '$2 == "ready" {print $3}' "$out/watch.log")
 earphones=$(awk '$2 == "ready" {print $3}' "$out/earphones.log")
 echo "watch $watch, earphones $earphones"
 adb shell svc bluetooth enable; sleep 5
-for d in earphones watch; do
+for d in watch earphones; do
+    adb logcat -c
     echo "pair $d: $(helper pair "${!d}")"
-    echo "connect $d: $(helper connect "${!d}")"
+    [[ $(tail -n +2 "$out/$d.log" | grep -c connected) -gt 0 ]] ||
+        adb logcat -d | grep -iE 'bond|btm|page|pairing|hci_err|gd_shim|acl' | grep -viE 'BluetoothPage|package' | cut -c1-230 | tail -n 60
 done
+for d in earphones watch; do echo "connect $d: $(helper connect "${!d}")"; done
 sleep 2
 cat "$out"/{watch,earphones}.log
 

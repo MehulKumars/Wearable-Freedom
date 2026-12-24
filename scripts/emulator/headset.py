@@ -6,7 +6,8 @@ it the sound of a call:
 
     headset.py NAME TRANSPORT LOG
 
-The simulator picks its Bluetooth address, which is the first thing in the log. Send it SIGUSR1 to answer a ringing call, as if somebody tapped the watch.
+The simulator picks its Bluetooth address, which is the first thing in the log. Send it SIGUSR1 to
+answer a ringing call, as if somebody tapped the watch.
 """
 import asyncio
 import signal
