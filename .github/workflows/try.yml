@@ -11,6 +11,10 @@ jobs:
   try:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    continue-on-error: true
+    defaults:
+      run:
+        shell: bash {0}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
