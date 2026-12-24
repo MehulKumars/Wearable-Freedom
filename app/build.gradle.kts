@@ -50,6 +50,7 @@ android {
 
     lint {
         abortOnError = true
+        textReport = true
         // Dependency versions are raised on purpose, not whenever a newer one appears.
         disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi")
     }
