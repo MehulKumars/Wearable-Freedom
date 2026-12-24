@@ -22,7 +22,9 @@ import java.util.concurrent.TimeUnit
  * [CallsSwitchCli]. Android stores the position itself, so it outlives the process, the app and
  * a restart of the phone.
  */
-@SuppressLint("MissingPermission", "PrivateApi", "DiscouragedPrivateApi", "SoonBlockedPrivateApi")
+// Android blocks these calls in processes that belong to an app. The shell's processes are exempt,
+// and scripts/ci-emulator.sh checks on real Android versions that they work there.
+@SuppressLint("MissingPermission", "PrivateApi", "DiscouragedPrivateApi", "BlockedPrivateApi")
 internal class CallsSwitch private constructor(
     private val adapter: BluetoothAdapter,
     private val headset: BluetoothProfile,
