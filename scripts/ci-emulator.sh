@@ -61,5 +61,8 @@ if (( api >= 33 )); then
     adb shell "$library" | tail -n 5
     sleep 3
     adb shell am instrument -w -e class "$tests.ShizukuTest" "$runner" | tee "$out/shizuku.txt"
-    grep -q '^OK (' "$out/shizuku.txt"
+    if ! grep -q '^OK (' "$out/shizuku.txt"; then
+        adb logcat -d | grep -iE 'shizuku|wearablefreedom|CallsSwitch|app_process|AndroidRuntime' | tail -n 150
+        exit 1
+    fi
 fi
