@@ -131,6 +131,8 @@ fun MainScreen(state: ScreenState, actions: Actions) {
     state.devices.find { it.device.address == choosing }?.let { row ->
         RuleDialog(
             row = row,
+            // Moving the switch by hand every time the earphones come and go helps nobody.
+            automatic = state.shizuku != ShizukuState.NO_USE,
             onPick = { rule ->
                 choosing = null
                 actions.setRule(row.device.address, rule)
@@ -165,6 +167,11 @@ private fun ShizukuNotice(state: ShizukuState, actions: Actions) = when (state) 
         Modifier.widthIn(max = 560.dp).fillMaxWidth(),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.primary,
+    )
+
+    ShizukuState.NO_USE -> Notice(
+        title = stringResource(R.string.shizuku_no_use_title),
+        text = stringResource(R.string.shizuku_no_use_text),
     )
 
     ShizukuState.NOT_INSTALLED -> Notice(
@@ -278,7 +285,7 @@ private fun PutBack(onClick: () -> Unit) {
 }
 
 @Composable
-private fun RuleDialog(row: DeviceRow, onPick: (CallRule) -> Unit, onDismiss: () -> Unit) {
+private fun RuleDialog(row: DeviceRow, automatic: Boolean, onPick: (CallRule) -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
@@ -286,6 +293,7 @@ private fun RuleDialog(row: DeviceRow, onPick: (CallRule) -> Unit, onDismiss: ()
         text = {
             Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
                 for (rule in listOf(CallRule.ALWAYS, CallRule.WHEN_FREE, CallRule.NEVER, CallRule.LEAVE_ALONE)) {
+                    if (rule == CallRule.WHEN_FREE && !automatic) continue
                     Row(
                         Modifier
                             .fillMaxWidth()

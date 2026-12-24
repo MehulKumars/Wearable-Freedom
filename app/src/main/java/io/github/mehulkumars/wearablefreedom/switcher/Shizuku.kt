@@ -4,7 +4,9 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.IBinder
+import android.os.Process
 import io.github.mehulkumars.wearablefreedom.BuildConfig
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -15,12 +17,20 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import rikka.shizuku.Shizuku
 
-enum class ShizukuState { NOT_INSTALLED, NOT_RUNNING, NEEDS_PERMISSION, READY }
+enum class ShizukuState {
+    /** Android 12, where Shizuku has the right to move the switch only on a rooted phone. */
+    NO_USE,
+    NOT_INSTALLED,
+    NOT_RUNNING,
+    NEEDS_PERMISSION,
+    READY,
+}
 
 /** Reaches [CallsSwitchService] through Shizuku. */
 class ShizukuCalls(private val context: Context) {
 
     fun state(): ShizukuState = when {
+        Build.VERSION.SDK_INT < CallsSwitch.FIRST_ANDROID && !runsAsRoot() -> ShizukuState.NO_USE
         !Shizuku.pingBinder() -> if (isInstalled()) ShizukuState.NOT_RUNNING else ShizukuState.NOT_INSTALLED
         Shizuku.isPreV11() -> ShizukuState.NOT_RUNNING
         Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED -> ShizukuState.NEEDS_PERMISSION
@@ -61,6 +71,8 @@ class ShizukuCalls(private val context: Context) {
             runCatching { Shizuku.unbindUserService(args, connection, true) }
         }
     }
+
+    private fun runsAsRoot() = Shizuku.pingBinder() && Shizuku.getUid() == Process.ROOT_UID
 
     private fun isInstalled() = try {
         context.packageManager.getPackageInfo(SHIZUKU_PACKAGE, 0)
