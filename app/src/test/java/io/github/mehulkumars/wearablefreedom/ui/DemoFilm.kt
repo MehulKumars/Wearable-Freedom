@@ -97,9 +97,9 @@ class DemoFilm {
         state = new.copy(devices = devices, taker = new.setup.line.taker(connected))
     }
 
-    private fun begin(order: List<String>, rules: List<Rule> = emptyList(), history: List<Entry> = emptyList(), connected: Set<String> = setOf(HEADSET, WATCH), tab: Tab = Tab.DEVICES, shade: Shade = Shade.LIGHT) {
+    private fun begin(order: List<String>, rules: List<Rule> = emptyList(), history: List<Entry> = emptyList(), connected: Set<String> = setOf(HEADSET, WATCH), tab: Tab = Tab.DEVICES, shade: Shade = Shade.LIGHT, headset: Int = 0) {
         val looks = mapOf(
-            HEADSET to Look(seenAs = "Headset", colour = 0, kind = DeviceKind.EARPHONES),
+            HEADSET to Look(seenAs = "Headset", colour = headset, kind = DeviceKind.EARPHONES),
             WATCH to Look(seenAs = "Watch", colour = 1, kind = DeviceKind.WATCH),
             CAR to Look(seenAs = "Car", colour = 2, kind = DeviceKind.CAR),
         )
@@ -275,6 +275,8 @@ class DemoFilm {
     private fun today(hour: Int, minute: Int) =
         LocalDate.now().atTime(LocalTime.of(hour, minute)).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
+    private fun quiet() = Entry(today(21, 42), Mark.RULE, "Quiet nights", "Set music volume to 20% and play music\nDone in 0.2 seconds", HEADSET)
+
     @Test
     fun history() = Film("history").run {
         val old = listOf(
@@ -289,7 +291,7 @@ class DemoFilm {
         ui { change { it.copy(history = came) } }
         mark("connected")
         hold(14)
-        ui { change { it.copy(history = listOf(Entry(today(21, 42), Mark.RULE, "Quiet nights", "Set music volume to 20% and play music\nDone in 0.2 seconds", HEADSET)) + came) } }
+        ui { change { it.copy(history = listOf(quiet()) + came) } }
         mark("rule")
         hold(90)
         end()
@@ -297,7 +299,7 @@ class DemoFilm {
 
     @Test
     fun look() = Film("look").run {
-        begin(listOf(HEADSET, WATCH, CAR), rules)
+        begin(listOf(HEADSET, WATCH, CAR), rules, listOf(quiet()))
         hold(20)
         mark("open")
         tap(centre(words("Headset")))
@@ -320,7 +322,7 @@ class DemoFilm {
 
     @Test
     fun dark() = Film("dark").run {
-        begin(listOf(HEADSET, WATCH, CAR), rules, tab = Tab.SETTINGS)
+        begin(listOf(HEADSET, WATCH, CAR), rules, listOf(quiet()), tab = Tab.SETTINGS, headset = 3)
         hold(16)
         mark("scroll")
         drag(Offset(515f, 1500f), Offset(515f, 1050f), 16, settle = 5)
