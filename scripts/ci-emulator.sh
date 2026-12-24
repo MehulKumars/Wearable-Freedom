@@ -53,6 +53,23 @@ adb shell am instrument -w -e class "$tests.MainScreenTest" "$runner" | tee "$ou
 adb pull "/sdcard/Android/data/$package/files/pictures/." "$out" || true
 grep -q '^OK (' "$out/tests.txt"
 
+echo "== Android tells the app about a call once the watch is linked =="
+adb shell cmd role add-role-holder --user 0 android.app.role.COMPANION_DEVICE_WATCH "$package"
+echo '<?xml version="1.0" encoding="utf-8"?><map><string name="00:11:22:33:44:55">NEVER</string></map>' > "$out/rules.xml"
+adb push "$out/rules.xml" /data/local/tmp/rules.xml > /dev/null
+adb shell "run-as $package sh -c 'mkdir -p shared_prefs; cp /data/local/tmp/rules.xml shared_prefs/rules.xml'"
+adb shell am start -W -n "$package/io.github.mehulkumars.wearablefreedom.ui.MainActivity" > /dev/null
+sleep 3
+adb logcat -c
+adb emu gsm call 5550100
+for _ in $(seq 20); do
+    adb logcat -d -s CallRouter:D | grep -q 'sound=' && break
+    sleep 1
+done
+adb emu gsm cancel 5550100
+adb logcat -d -s CallRouter:D | tail -n 3
+adb logcat -d -s CallRouter:D | grep -q 'sound=' || { echo "FAILED: the app did not hear about the call"; exit 1; }
+
 if (( api >= 33 )); then
     echo "== The app moves the switch through Shizuku =="
     adb install -r "$apks"/shizuku*.apk

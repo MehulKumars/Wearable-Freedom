@@ -7,6 +7,15 @@
     <!-- One reminder when automatic switching has stopped working. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Link with the watch, and through that link choose which device carries a call. -->
+    <uses-permission android:name="android.permission.REQUEST_COMPANION_PROFILE_WATCH" />
+    <uses-permission
+        android:name="android.permission.MANAGE_ONGOING_CALLS"
+        tools:ignore="ProtectedPermissions" />
+
+    <uses-feature
+        android:name="android.software.companion_device_setup"
+        android:required="false" />
     <uses-feature
         android:name="android.hardware.bluetooth"
         android:required="true" />
@@ -32,6 +41,20 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Only Android itself can start this, and only for an app that is linked with a watch. -->
+        <service
+            android:name=".calls.CallRouter"
+            android:exported="true"
+            android:permission="android.permission.BIND_INCALL_SERVICE">
+            <!-- Calls in apps such as WhatsApp, when the app tells Android about them. -->
+            <meta-data
+                android:name="android.telecom.INCLUDE_SELF_MANAGED_CALLS"
+                android:value="true" />
+            <intent-filter>
+                <action android:name="android.telecom.InCallService" />
+            </intent-filter>
+        </service>
 
         <!--
             Exported because Android's Bluetooth process, which is not the system user, sends these.
