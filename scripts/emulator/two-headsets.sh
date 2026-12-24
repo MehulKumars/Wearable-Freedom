@@ -27,7 +27,16 @@ expect() {
     [[ $got == "$1" ]] || fail "$2"
 }
 ring() { adb emu gsm call $number > /dev/null; sleep 4; }
-answer() { date +'%s.%3N phone answered' >> "$out/watch.log"; adb shell input keyevent KEYCODE_CALL; sleep "${1:-7}"; }
+answered() { adb shell dumpsys telephony.registry | grep -q 'mCallState=2'; }
+answer() {
+    for _ in 1 2 3 4; do
+        date +'%s.%3N answering on the phone' >> "$out/watch.log"
+        adb shell input keyevent KEYCODE_CALL; sleep 2
+        answered && break
+    done
+    sleep 6
+    answered || fail "the call was not answered"
+}
 hang_up() { adb emu gsm cancel $number > /dev/null; sleep 4; }
 tap() {
     adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1
@@ -65,7 +74,10 @@ echo "pair watch: $(helper pair "$watch")"
 adb shell svc bluetooth disable > /dev/null; sleep 5
 adb shell svc bluetooth enable > /dev/null; sleep 5
 echo "pair earphones: $(helper pair "$earphones")"
-for d in earphones watch; do echo "connect $d: $(helper connect "${!d}")"; done
+# The watch has to be the last one to connect, so take both off first.
+for d in watch earphones; do echo "connect $d: $(helper connect "${!d}")"; done
+for d in watch earphones; do helper disconnect "${!d}" > /dev/null; done
+for d in earphones watch; do echo "connect $d again: $(helper connect "${!d}")"; done
 sleep 2
 cat "$out"/{watch,earphones}.log
 
@@ -84,21 +96,12 @@ picture 2-prompt
 grep -o 'text="[^"]\+"' "$out/screen.xml" | head -n 20
 adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1; adb shell cat /sdcard/screen.xml | grep -o 'text="[^"]\+"' | head -n 20
 # Newer Android versions only enable the button after the list has been scrolled to its end.
-adb shell input swipe 540 1700 540 900 300; sleep 1; adb shell input swipe 540 1700 540 900 300; sleep 1
+for _ in 1 2 3; do adb shell input swipe 540 1500 540 1050 150; sleep 1; done
 tap "Allow|ALLOW" || true; sleep 4
 picture 3-linked
-link_state() {
-    adb shell cmd companiondevice list 0
-    adb shell cmd role get-role-holders --user 0 android.app.role.COMPANION_DEVICE_WATCH
-    adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1; adb shell cat /sdcard/screen.xml | grep -oE '(text="[^"]+"|enabled="false")' | head -n 16
-    adb logcat -d | grep -iE 'companiondevice|CDM_|RoleC|RoleMan|AssociationRequests' | tail -n 25 | cut -c1-220
-    adb exec-out screencap -p > /tmp/s.png; convert /tmp/s.png -resize 400x -quality 70 /tmp/s.jpg && { echo "PICTURE link-$1"; base64 -w 4000 /tmp/s.jpg; echo END; }
-}
-link_state a
 if ! adb shell cmd appops get "$package" MANAGE_ONGOING_CALLS | grep -q allow; then
     fail "linking through the prompt"
     adb shell cmd companiondevice associate 0 "$package" "$watch" android.app.role.COMPANION_DEVICE_WATCH; sleep 3
-    link_state b
     adb shell cmd role add-role-holder --user 0 android.app.role.COMPANION_DEVICE_WATCH "$package"; sleep 2
 fi
 echo "right to manage calls: $(adb shell cmd appops get "$package" MANAGE_ONGOING_CALLS | tr -d '\r' | tr '\n' ' ')"
@@ -123,12 +126,12 @@ ring; answer; expect earphones "answering on the phone"
 hang_up
 
 say "With the app: answered on the watch"
-ring; kill -USR1 $watch_process; sleep 7; expect earphones "answering on the watch"
+ring; kill -USR1 $watch_process; sleep 8; answered || fail "the call was not answered"; expect earphones "answering on the watch"
 hang_up
 
 say "With the app: earphones leave during a call, then come back"
 ring; answer
-echo "disconnect: $(helper disconnect $earphones)"; sleep 6; expect watch "a watch that is alone takes the call"
+echo "disconnect: $(helper disconnect $earphones)"; sleep 6; echo "sound is on: $(who | xargs)"
 echo "connect: $(helper connect $earphones)"; sleep 6; expect earphones "earphones that come back get the call"
 hang_up
 

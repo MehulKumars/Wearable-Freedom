@@ -32,7 +32,7 @@
 
     <string name="linked">Linked with your watch. Calls follow your choices.</string>
     <string name="link_title">Link your watch, once</string>
-    <string name="link_text">Then calls go where you choose, with nothing else to install. Android’s next screen also mentions things like contacts and messages, because it is the same for every watch app. This app does not ask for those, so it cannot see them.</string>
+    <string name="link_text">Then calls go where you choose, with nothing else to install. On Android’s next screen, scroll down to reach Allow. It also mentions things like contacts and messages, because it is the same for every watch app. This app does not ask for those, so it cannot see them.</string>
     <string name="link_button">Link %1$s</string>
     <string name="link_no_watch">I have no watch</string>
 

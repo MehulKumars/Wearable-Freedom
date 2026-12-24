@@ -54,8 +54,13 @@ object PairingHelper {
             }
 
             "connect" -> {
-                headset.javaClass.getMethod("connect", type).invoke(headset, device)
-                wait { headset.getConnectionState(device) == BluetoothProfile.STATE_CONNECTED }
+                // Android refuses until it knows what a freshly paired device can do.
+                val connect = headset.javaClass.getMethod("connect", type)
+                wait(seconds = 90) {
+                    val state = headset.getConnectionState(device)
+                    if (state == BluetoothProfile.STATE_DISCONNECTED) connect.invoke(headset, device)
+                    state == BluetoothProfile.STATE_CONNECTED
+                }
             }
 
             "disconnect" -> {
