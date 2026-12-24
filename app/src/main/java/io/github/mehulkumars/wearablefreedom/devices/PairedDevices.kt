@@ -33,11 +33,8 @@ class PairedDevices(private val context: Context) {
 
     fun list(): List<PairedDevice> {
         if (!isAllowed() || !isBluetoothOn()) return emptyList()
-        return adapter?.bondedDevices.orEmpty().mapNotNull { device ->
-            val services = device.uuids?.map { it.uuid.toString().substring(4, 8) }.orEmpty()
-            // A watch often pairs twice, once for data and once for calls. Only the second one plays sound.
-            if (services.isEmpty() && device.type == BluetoothDevice.DEVICE_TYPE_LE) return@mapNotNull null
-            if (services.isNotEmpty() && services.none { it in CALLS || it in MUSIC }) return@mapNotNull null
+        return adapter?.bondedDevices.orEmpty().filter(::playsSound).map { device ->
+            val services = servicesOf(device)
             val name = device.alias ?: device.name ?: device.address
             val connected = isConnected(device)
             PairedDevice(
@@ -53,8 +50,17 @@ class PairedDevices(private val context: Context) {
 
     fun connected(): Set<String> {
         if (!isAllowed() || !isBluetoothOn()) return emptySet()
-        return adapter?.bondedDevices.orEmpty().filter(::isConnected).map { it.address }.toSet()
+        return adapter?.bondedDevices.orEmpty().filter { playsSound(it) && isConnected(it) }.map { it.address }.toSet()
     }
+
+    /** A watch often pairs twice, once for data and once for calls. Only the second one plays sound. */
+    private fun playsSound(device: BluetoothDevice): Boolean {
+        val services = servicesOf(device)
+        if (services.isEmpty()) return device.type != BluetoothDevice.DEVICE_TYPE_LE
+        return services.any { it in CALLS || it in MUSIC }
+    }
+
+    private fun servicesOf(device: BluetoothDevice) = device.uuids?.map { it.uuid.toString().substring(4, 8) }.orEmpty()
 
     private fun kindOf(device: BluetoothDevice, name: String): DeviceKind {
         val type = device.bluetoothClass

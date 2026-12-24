@@ -119,14 +119,14 @@ adb shell input keyevent KEYCODE_HOME
 
 rule() {
     adb shell am force-stop "$package"
-    printf '<?xml version="1.0" encoding="utf-8"?><map><string name="%s">ALWAYS</string><string name="%s">%s</string></map>' \
-        $earphones $watch "$1" > "$out/rules.xml"
-    adb push "$out/rules.xml" /data/local/tmp/rules.xml > /dev/null
-    adb shell "run-as $package sh -c 'mkdir -p shared_prefs; cp /data/local/tmp/rules.xml shared_prefs/rules.xml'"
+    printf '{"app":"wearable-freedom","version":1,"devices":[{"address":"%s","name":"","seenAs":"Pretend Earphones","colour":0,"kind":"EARPHONES","calls":"IN_LINE"},{"address":"%s","name":"","seenAs":"Pretend Watch","colour":1,"kind":"WATCH","calls":"%s"}],"rules":[],"shade":"SYSTEM"}' \
+        $earphones $watch "$1" > "$out/setup.json"
+    adb push "$out/setup.json" /data/local/tmp/setup.json > /dev/null
+    adb shell "run-as $package sh -c 'mkdir -p files; cp /data/local/tmp/setup.json files/setup.json'"
     adb shell am start -W -n "$package/$name.ui.MainActivity" > /dev/null; sleep 2
     adb shell input keyevent KEYCODE_HOME; sleep 1
 }
-rule WHEN_FREE
+rule IN_LINE
 
 say "With the app: answered on the phone"
 adb logcat -c

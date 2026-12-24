@@ -36,6 +36,7 @@
     <string name="move_up">Move up</string>
     <string name="move_down">Move down</string>
 
+    <string name="example">For example</string>
     <string name="standing_first">First in line for calls</string>
     <string name="standing_after">Next after %1$s</string>
     <string name="standing_in_line">In line for calls</string>

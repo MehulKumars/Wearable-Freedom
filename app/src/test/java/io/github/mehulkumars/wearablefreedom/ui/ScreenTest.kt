@@ -107,12 +107,12 @@ class ScreenTest {
     fun draggingChangesTheOrder() {
         var order: List<String>? = null
         show(actions = Actions(setOrder = { order = it }))
-        compose.onNodeWithContentDescription("Move OnePlus Bullets").performTouchInput {
+        compose.onNodeWithContentDescription("Move OnePlus Bullets", useUnmergedTree = true).performTouchInput {
             down(center)
             repeat(12) { moveBy(androidx.compose.ui.geometry.Offset(0f, 20f)) }
         }
         picture("05-dragging")
-        compose.onNodeWithContentDescription("Move OnePlus Bullets").performTouchInput { up() }
+        compose.onNodeWithContentDescription("Move OnePlus Bullets", useUnmergedTree = true).performTouchInput { up() }
         compose.waitForIdle()
         assertEquals(listOf(Samples.WATCH, Samples.EARPHONES, Samples.CAR), order)
     }

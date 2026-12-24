@@ -55,12 +55,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { app.setup.flow.collect { show(outcome = null) } }
     }
 
-    /** Shows what is true now, then moves any switch that is out of place. */
-    fun refresh() {
+    /**
+     * Shows what is true now, then moves any switch that is out of place.
+     *
+     * @param opened whether the owner has just opened the app. That is the moment to notice what
+     * the app slept through. At any other time the background hears about changes by itself.
+     */
+    fun refresh(opened: Boolean = false) {
         viewModelScope.launch {
             turn.withLock {
                 withContext(Dispatchers.Default) {
-                    app.watcher.look(inTime = false)
+                    if (opened) app.watcher.look(inTime = false)
                     val found = app.paired.list().map { Triple(it.address, it.name, it.kind) }
                     app.setup.update { setup -> setup.including(found).let { if (app.links.managesCalls()) it.withFirstLine() else it } }
                     app.links.watchForDevices()

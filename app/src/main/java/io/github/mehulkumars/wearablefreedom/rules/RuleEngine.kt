@@ -109,9 +109,22 @@ private val Action.subject: String?
         is Action.OpenApp, is Action.Remind -> null
     }
 
-/** The next moment at which a rule about the time has to start, after [now]. */
-fun nextClock(rules: List<Rule>, now: LocalDateTime): LocalDateTime? =
-    rules.filter { it.on }.mapNotNull { it.trigger as? Trigger.AtTime }.flatMap { trigger ->
-        (0L..7L).map { now.toLocalDate().plusDays(it).atStartOfDay().plusMinutes(trigger.minute.toLong()) }
-            .filter { it > now && it.dayOfWeek.value in trigger.days }
+/**
+ * The next moment after [now] at which the time alone changes something: a rule has to start, or a
+ * rule about calls begins or stops to hold.
+ */
+fun nextClock(rules: List<Rule>, now: LocalDateTime): LocalDateTime? {
+    val on = rules.filter { it.on }
+    val starts = on.mapNotNull { it.trigger as? Trigger.AtTime }.map { it.minute to it.days }
+    val edges = on.filter { rule -> rule.actions.any { it is Action.Calls } }.flatMap { it.conditions }.flatMap { condition ->
+        when (condition) {
+            is Condition.Between -> listOf(condition.from to EVERY_DAY, condition.to to EVERY_DAY)
+            is Condition.OnDays -> listOf(0 to EVERY_DAY)
+            else -> emptyList()
+        }
+    }
+    return (starts + edges).flatMap { (minute, days) ->
+        (0L..7L).map { now.toLocalDate().plusDays(it).atStartOfDay().plusMinutes(minute.toLong()) }
+            .filter { it > now && it.dayOfWeek.value in days }
     }.minOrNull()
+}

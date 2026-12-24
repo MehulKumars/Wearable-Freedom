@@ -74,6 +74,7 @@ import io.github.mehulkumars.wearablefreedom.R
 import io.github.mehulkumars.wearablefreedom.devices.DeviceKind
 import io.github.mehulkumars.wearablefreedom.rules.CallRule
 import io.github.mehulkumars.wearablefreedom.rules.CallSound
+import io.github.mehulkumars.wearablefreedom.rules.Look
 import io.github.mehulkumars.wearablefreedom.switcher.ShizukuState
 import kotlinx.coroutines.launch
 import kotlin.math.min
@@ -94,9 +95,13 @@ fun DevicesScreen(state: UiState, actions: Actions, openDevice: (String) -> Unit
             Modifier.padding(horizontal = EDGE).semantics { heading() },
             style = MaterialTheme.typography.displaySmall,
         )
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(16.dp))
         val ready = state.allowed && state.bluetoothOn && state.devices.isNotEmpty()
         Column(Modifier.padding(horizontal = EDGE), verticalArrangement = Arrangement.spacedBy(12.dp)) { Todo(state, actions) }
+        if (!state.allowed) {
+            Heading(stringResource(R.string.example), Modifier.padding(start = EDGE, end = EDGE, top = 28.dp))
+            Board(exampleState(), actions, openDevice = null)
+        }
         if (!ready) return@Column
         Board(state, actions, openDevice)
         val last = state.history.firstOrNull() ?: return@Column
@@ -209,6 +214,18 @@ fun ShizukuNotice(state: ShizukuState, actions: Actions) = when (state) {
     )
 }
 
+/** What the app is about, for somebody who has not let it see their own devices yet. */
+@Composable
+private fun exampleState(): UiState {
+    val devices = listOf(DeviceKind.EARPHONES, DeviceKind.WATCH, DeviceKind.CAR).map { kind ->
+        DeviceView(
+            kind.name, stringResource(nameOf(kind)), Look(colour = kind.ordinal, kind = kind),
+            connected = kind != DeviceKind.CAR, rule = CallRule.IN_LINE,
+        )
+    }
+    return UiState(loaded = true, devices = devices, taker = devices.first().address)
+}
+
 private val NODE = 48.dp
 
 /** Where the devices begin, measured from the edge of the screen. The lines run to its left. */
@@ -218,7 +235,7 @@ private val NODES_AT = 92.dp
 private class Wire(val colour: Color, val width: State<Dp>, val connected: Boolean, val cut: Boolean)
 
 @Composable
-private fun Board(state: UiState, actions: Actions, openDevice: (String) -> Unit) {
+private fun Board(state: UiState, actions: Actions, openDevice: ((String) -> Unit)?) {
     val byAddress = state.devices.associateBy { it.address }
     val given = state.devices.map { it.address }
     var order by remember(given) { mutableStateOf(given) }
@@ -263,7 +280,7 @@ private fun Board(state: UiState, actions: Actions, openDevice: (String) -> Unit
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(top = 8.dp)
+            .padding(top = 16.dp)
             .onGloballyPositioned { board = it }
             .drawBehind {
                 // From the last to the first, so that the line with the calls lies on top.
@@ -281,8 +298,8 @@ private fun Board(state: UiState, actions: Actions, openDevice: (String) -> Unit
             val down = stringResource(R.string.move_down)
             DeviceRow(
                 device, state,
-                onOpen = { openDevice(address) },
-                handle = dragHandle(
+                onOpen = openDevice?.let { open -> { open(address) } },
+                handle = if (openDevice == null) null else dragHandle(
                     address,
                     onStart = {
                         held = address
@@ -382,11 +399,11 @@ private fun PhoneRow(state: UiState) {
 }
 
 @Composable
-private fun DeviceRow(device: DeviceView, state: UiState, onOpen: () -> Unit, handle: Modifier, node: Modifier, modifier: Modifier) {
+private fun DeviceRow(device: DeviceView, state: UiState, onOpen: (() -> Unit)?, handle: Modifier?, node: Modifier, modifier: Modifier) {
     Row(
         modifier
             .fillMaxWidth()
-            .clickable(onClick = onOpen)
+            .then(if (onOpen != null) Modifier.clickable(onClick = onOpen) else Modifier)
             .defaultMinSize(minHeight = 88.dp)
             .padding(start = NODES_AT, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -410,7 +427,7 @@ private fun DeviceRow(device: DeviceView, state: UiState, onOpen: () -> Unit, ha
                 color = if (device.battery <= 15) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Box(handle.size(48.dp), contentAlignment = Alignment.Center) {
+        if (handle != null) Box(handle.size(48.dp), contentAlignment = Alignment.Center) {
             Icon(
                 painterResource(R.drawable.ic_grip),
                 contentDescription = stringResource(R.string.move, device.name),

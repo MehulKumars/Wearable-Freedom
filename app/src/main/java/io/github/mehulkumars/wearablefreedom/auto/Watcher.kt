@@ -84,15 +84,12 @@ class Watcher(private val app: App) {
         if (event.device in app.setup.now.looks) app.history.add(entry)
     }
 
+    /** Nobody knows when it happened, so only a rule that should have run is worth a line. */
     private fun missed(event: Event) {
-        note(event)
-        val rules = rulesFor(event, app.setup.now.rules, currentWorld(app))
-        for (rule in rules) {
-            val text = app.runner.text()
-            app.history.add(
-                Entry(System.currentTimeMillis(), Mark.PROBLEM, text.title(rule), app.getString(R.string.history_missed), event.device),
-            )
-        }
+        val text = app.runner.text()
+        for (rule in rulesFor(event, app.setup.now.rules, currentWorld(app))) app.history.add(
+            Entry(System.currentTimeMillis(), Mark.PROBLEM, text.title(rule), app.getString(R.string.history_missed), event.device),
+        )
     }
 }
 

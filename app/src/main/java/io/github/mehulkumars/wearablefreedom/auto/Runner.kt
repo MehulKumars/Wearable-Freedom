@@ -44,7 +44,7 @@ class Runner(private val app: App) {
         val text = text()
         val done = mutableListOf<String>()
         val problems = mutableListOf<String>()
-        AwakeService.during(app) {
+        if (steps.isNotEmpty()) AwakeService.during(app) {
             // Music only reaches a device a moment after it connects. Until then the volume that
             // would change is the phone's own.
             val device = (event as? Event.Connected)?.device

@@ -136,7 +136,7 @@ class MainActivity : ComponentActivity() {
             registerReceiver(changes, filter)
         }
         (application as App).runner.visible = true
-        model.refresh()
+        model.refresh(opened = true)
     }
 
     override fun onStop() {

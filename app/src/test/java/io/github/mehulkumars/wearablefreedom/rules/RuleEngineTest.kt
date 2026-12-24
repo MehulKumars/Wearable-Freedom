@@ -108,6 +108,16 @@ class RuleEngineTest {
         assertEquals(emptyList<String>(), run(Event.Clock(1350, 5), World(), rule(1350, 4)))
     }
 
+    /** Without a linked watch the calls switch has to move at the very moment the night begins or ends. */
+    @Test
+    fun theClockAlsoWatchesTheEdgesOfARuleAboutCalls() {
+        val noon = LocalDateTime.of(2026, 12, 24, 12, 0)
+        val rule = quietNight.copy(actions = listOf(Action.Calls(watch, CallTurn.NEVER)))
+        assertEquals(LocalDateTime.of(2026, 12, 24, 21, 0), nextClock(listOf(rule), noon))
+        assertEquals(LocalDateTime.of(2026, 12, 25, 7, 0), nextClock(listOf(rule), noon.withHour(22)))
+        assertNull(nextClock(listOf(rule.copy(on = false)), noon))
+    }
+
     @Test
     fun aRuleKnowsItsDevices() {
         assertEquals(setOf(car, watch), carFirst.devices)

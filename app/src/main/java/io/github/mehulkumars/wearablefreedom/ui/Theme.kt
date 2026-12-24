@@ -19,6 +19,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mehulkumars.wearablefreedom.R
@@ -117,8 +118,15 @@ private val Anek = FontFamily(
     Font(R.font.anek_bold, FontWeight.Bold),
 )
 
-private fun type(size: Int, line: Int, weight: FontWeight = FontWeight.Normal, spacing: Double = 0.0) =
-    TextStyle(fontFamily = Anek, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight, letterSpacing = spacing.sp)
+private fun type(size: Int, line: Int, weight: FontWeight = FontWeight.Normal, spacing: Double = 0.0) = TextStyle(
+    fontFamily = Anek,
+    fontSize = size.sp,
+    lineHeight = line.sp,
+    fontWeight = weight,
+    letterSpacing = spacing.sp,
+    // Headlines break into lines of even length, and text does not leave a word alone.
+    lineBreak = if (weight == FontWeight.Bold) LineBreak.Heading else LineBreak.Paragraph,
+)
 
 private val Type = Typography(
     displayLarge = type(56, 60, FontWeight.Bold, -1.0),

@@ -39,36 +39,93 @@ else
     grep -q "by hand" "$out/refused.txt"
 fi
 
-echo "== The app opens and the screen works =="
-adb shell pm grant "$package" android.permission.BLUETOOTH_CONNECT
-adb shell am start -W -n "$package/io.github.mehulkumars.wearablefreedom.ui.MainActivity"
-sleep 5
-adb exec-out screencap -p > "$out/0-app.png"
-adb shell pidof "$package" || { echo "FAILED: the app is not running"; exit 1; }
-adb shell am force-stop "$package"
-
+activity=$package/io.github.mehulkumars.wearablefreedom.ui.MainActivity
 runner=$package.test/androidx.test.runner.AndroidJUnitRunner
 tests=io.github.mehulkumars.wearablefreedom
-adb shell am instrument -w -e class "$tests.MainScreenTest" "$runner" | tee "$out/tests.txt"
-adb pull "/sdcard/Android/data/$package/files/pictures/." "$out" || true
-grep -q '^OK (' "$out/tests.txt"
+log() { adb logcat -d -s CallRouter:D AudioHardening AwakeService WearableFreedom ActivityManager:W AndroidRuntime:E; }
+give_up() { echo "FAILED: $1"; log | tail -n 80; exit 1; }
+wait_for() {  # seconds, then a command that has to succeed
+    local i
+    for (( i = 0; i < $1; i++ )); do "${@:2}" > /dev/null 2>&1 && return 0; sleep 1; done
+    return 1
+}
+running() { [[ -n $(adb shell pidof "$package" | tr -d '\r') ]]; }
+music() { adb shell cmd media_session volume --stream 3 --get | tr -d '\r' | sed -n 's/.*volume is \([0-9]*\) in range \[\([0-9]*\)\.\.\([0-9]*\)\].*/\1 \3/p'; }
+music_is() { local now max; read -r now max <<< "$(music)"; [[ $now == $(( (max * $1 + 50) / 100 )) ]]; }
+set_music() { adb shell cmd media_session volume --stream 3 --set "$1" > /dev/null; }
+history() { adb shell run-as "$package" cat files/history.json; }
 
-echo "== Android tells the app about a call once the watch is linked =="
+# Puts choices into the app as its own file, so that no test depends on where a button is.
+choose() {
+    adb shell am force-stop "$package"
+    printf '{"app":"wearable-freedom","version":1,"devices":[{"address":"%s","name":"","seenAs":"Pretend","colour":0,"kind":"WATCH","calls":"NEVER"}],"rules":[%s],"shade":"SYSTEM"}' \
+        "$device" "$1" > "$out/setup.json"
+    adb push "$out/setup.json" /data/local/tmp/setup.json > /dev/null
+    adb shell "run-as $package sh -c 'mkdir -p files; cp /data/local/tmp/setup.json files/setup.json'"
+}
+open_app() { adb shell am start -W -n "$activity" > /dev/null; sleep "${1:-3}"; }
+go_home() { adb shell input keyevent KEYCODE_HOME; sleep 1; }
+
+echo "== The app opens =="
+adb shell pm grant "$package" android.permission.BLUETOOTH_CONNECT
+open_app 5
+adb exec-out screencap -p > "$out/0-app.png"
+running || give_up "the app is not running"
+
+echo "== Android tells the app about a call once the watch is linked, and a rule runs in the background =="
 adb shell cmd role add-role-holder --user 0 android.app.role.COMPANION_DEVICE_WATCH "$package"
-echo '<?xml version="1.0" encoding="utf-8"?><map><string name="00:11:22:33:44:55">NEVER</string></map>' > "$out/rules.xml"
-adb push "$out/rules.xml" /data/local/tmp/rules.xml > /dev/null
-adb shell "run-as $package sh -c 'mkdir -p shared_prefs; cp /data/local/tmp/rules.xml shared_prefs/rules.xml'"
-adb shell am start -W -n "$package/io.github.mehulkumars.wearablefreedom.ui.MainActivity" > /dev/null
-sleep 3
-adb logcat -c
-adb emu gsm call 5550100
-for _ in $(seq 20); do
-    adb logcat -d -s CallRouter:D | grep -q 'sound=' && break
-    sleep 1
+choose '{"id":"ring","name":"Ring","on":true,"when":{"kind":"callRings"},"onlyIf":[],"then":[{"kind":"setVolume","sound":"MUSIC","percent":80}]},
+        {"id":"end","name":"End","on":true,"when":{"kind":"callEnds"},"onlyIf":[],"then":[{"kind":"setVolume","sound":"MUSIC","percent":20}]}'
+call_runs_rules() {
+    open_app; go_home
+    set_music 5
+    adb logcat -c
+    adb emu gsm call 5550100 > /dev/null
+    wait_for 20 music_is 80 || give_up "the rule for a ringing call left the volume at $(music)"
+    adb emu gsm cancel 5550100 > /dev/null
+    wait_for 20 music_is 20 || give_up "the rule for the end of a call left the volume at $(music)"
+}
+call_runs_rules
+log | grep -q 'sound=' || give_up "the app did not hear about the call"
+history | tee "$out/history.json"; echo
+history | grep -q 'Done in' || give_up "the history does not say so"
+
+if (( api >= 34 )); then
+    echo "== Android wakes the app for a linked device, even when the app is not running =="
+    adb shell cmd companiondevice associate 0 "$package" "$device"
+    open_app; go_home
+    adb shell am kill "$package"
+    wait_for 15 eval '! running' || adb shell am crash "$package" || true
+    sleep 2
+    running && echo "Android keeps the app running, so this proves nothing"
+    link=$(adb shell cmd companiondevice list 0 | tr -d '\r' | grep -i "$package" | grep -i "$device" | sed -n 's/.*[iI][dD]=\([0-9]*\).*/\1/p;s/^\([0-9]\+\) .*/\1/p' | head -n 1)
+    adb shell cmd companiondevice list 0
+    if [[ -n $link ]]; then
+        adb shell cmd companiondevice simulate-device-appeared "$link" || adb shell cmd companiondevice simulate-device-event "$link" 2 || true
+        wait_for 15 running || give_up "the app did not wake up"
+        echo "awake: process $(adb shell pidof "$package")"
+        adb shell dumpsys activity services "$package" | grep -A3 PresenceService | head -n 8
+        adb shell cmd companiondevice simulate-device-disappeared "$link" || true
+    else
+        echo "FAILED: no link to try"; exit 1
+    fi
+fi
+
+echo "== The small build that people install behaves the same =="
+adb install -r "$apks/app-preview.apk"
+call_runs_rules
+if (( api >= 33 )); then
+    scripts/calls.sh list
+    expect "calls off" off "$device"
+    expect "calls on" on "$device"
+fi
+for _ in 1 2 3; do
+    adb shell am force-stop "$package"
+    adb shell am start -W -n "$activity" | tr -d '\r' | grep TotalTime
 done
-adb emu gsm cancel 5550100
-adb logcat -d -s CallRouter:D | tail -n 3
-adb logcat -d -s CallRouter:D | grep -q 'sound=' || { echo "FAILED: the app did not hear about the call"; exit 1; }
+adb exec-out screencap -p > "$out/1-small.png"
+adb install -r "$apks/app-debug.apk"
+choose ''
 
 if (( api >= 33 )); then
     echo "== The app moves the switch through Shizuku =="

@@ -50,7 +50,10 @@ class ClockReceiver : BroadcastReceiver() {
         app.scope.launch {
             try {
                 Clock.set(app)
-                if (minute >= 0) withTimeoutOrNull(9_000) { app.watcher.happened(Event.Clock(minute, day)) }
+                if (minute >= 0) withTimeoutOrNull(9_000) {
+                    if (!app.links.managesCalls()) app.keeper.apply()
+                    app.watcher.happened(Event.Clock(minute, day))
+                }
             } finally {
                 pending.finish()
             }

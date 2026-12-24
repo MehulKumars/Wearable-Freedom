@@ -24,27 +24,32 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest
+      - run: ./gradlew testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assemblePreview
       - name: Check that the app asks only for what the README lists
         run: |
           aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -n 1)
-          "$aapt2" dump permissions app/build/outputs/apk/debug/app-debug.apk |
+          "$aapt2" dump permissions app/build/outputs/apk/preview/app-preview.apk |
             sed -n "s/^uses-permission: name='\(.*\)'.*/\1/p" | sort > asked.txt
           cat asked.txt
           diff -u scripts/permissions.txt asked.txt
       - run: |
           mkdir apks
           cp app/build/outputs/apk/debug/app-debug.apk apks/
+          cp app/build/outputs/apk/preview/app-preview.apk apks/
           cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk apks/
       - uses: actions/upload-artifact@v4
         with:
           name: wearable-freedom-test-build
-          path: apks/app-debug.apk
+          path: apks/app-preview.apk
       - uses: actions/upload-artifact@v4
         with:
           name: apks
           path: apks
           retention-days: 3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pictures
+          path: app/build/pictures
       - if: failure()
         uses: actions/upload-artifact@v4
         with:

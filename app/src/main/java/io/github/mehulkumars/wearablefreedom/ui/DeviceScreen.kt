@@ -6,12 +6,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -178,7 +178,6 @@ private fun Rules(device: DeviceView, state: UiState, actions: Actions, edit: (R
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LookOf(device: DeviceView, actions: Actions) = Section(R.string.section_look) {
     val focus = LocalFocusManager.current
@@ -204,21 +203,18 @@ private fun LookOf(device: DeviceView, actions: Actions) = Section(R.string.sect
         keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
     )
     val colours = stringResource(R.string.colour)
-    FlowRow(
-        Modifier.selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
+    Row(Modifier.widthIn(max = 400.dp).selectableGroup()) {
         LocalBoard.current.wires.forEachIndexed { i, colour ->
             val chosen = i == device.look.colour
             Box(
                 Modifier
-                    .size(48.dp)
+                    .weight(1f)
+                    .aspectRatio(1f)
                     .clip(CircleShape)
                     .selectable(chosen, role = Role.RadioButton) { actions.setLook(device.address, device.look.copy(colour = i)) }
                     .semantics { contentDescription = "$colours ${i + 1}" }
                     .then(if (chosen) Modifier.border(3.dp, MaterialTheme.colorScheme.onBackground, CircleShape) else Modifier)
-                    .padding(7.dp)
+                    .padding(6.dp)
                     .clip(CircleShape)
                     .background(colour),
             )
