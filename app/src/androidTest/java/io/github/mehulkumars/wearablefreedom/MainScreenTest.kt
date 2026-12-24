@@ -21,6 +21,7 @@ import io.github.mehulkumars.wearablefreedom.ui.AppTheme
 import io.github.mehulkumars.wearablefreedom.ui.DeviceRow
 import io.github.mehulkumars.wearablefreedom.ui.MainScreen
 import io.github.mehulkumars.wearablefreedom.ui.ScreenState
+import io.github.mehulkumars.wearablefreedom.ui.Way
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -67,7 +68,8 @@ class MainScreenTest {
         compose.setContent {
             AppTheme(dark = false) {
                 MainScreen(
-                    state(CallRule.NEVER, byHand = false, shizuku = ShizukuState.NOT_INSTALLED),
+                    state(CallRule.NEVER, byHand = false, shizuku = ShizukuState.NOT_INSTALLED)
+                        .copy(way = Way.Switches),
                     Actions(doneByHand = { address, on -> done = address to on }),
                 )
             }
@@ -90,6 +92,22 @@ class MainScreenTest {
         save(compose.onNode(isDialog()).captureToImage().asAndroidBitmap(), "4-choose")
         compose.onAllNodesWithText("Never takes calls").onFirst().performClick()
         assertEquals(watch.address to CallRule.NEVER, chosen)
+    }
+
+    @Test
+    fun linkWatch() {
+        var linked: String? = null
+        compose.setContent {
+            AppTheme(dark = false) {
+                MainScreen(
+                    state(CallRule.WHEN_FREE).copy(way = Way.CanLink(listOf(watch))),
+                    Actions(linkWatch = { linked = it }),
+                )
+            }
+        }
+        picture("6-link")
+        compose.onNodeWithText("Link Redmi Watch 5 Active").performClick()
+        assertEquals(watch.address, linked)
     }
 
     @Test

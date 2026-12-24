@@ -18,6 +18,7 @@
     <string name="rule_when_free_meaning">Gives calls up while a device marked “Takes calls” is connected, and takes them back afterwards.</string>
     <string name="rule_never">Never takes calls</string>
     <string name="rule_never_meaning">Stays connected for everything else. With the maker’s own app, a watch may also stop showing who is calling.</string>
+    <string name="rule_never_meaning_linked">You can still see who is calling and answer on it. The sound goes to another device or the phone.</string>
     <string name="rule_leave_alone">Leave as it is</string>
     <string name="rule_leave_alone_meaning">Android decides, as it does without this app.</string>
 
@@ -28,6 +29,12 @@
     <string name="bluetooth_off_text">Turn it on to see your devices.</string>
     <string name="no_devices_title">No devices that take calls</string>
     <string name="no_devices_text">Pair your watch or earphones in Bluetooth settings, then come back.</string>
+
+    <string name="linked">Linked with your watch. Calls follow your choices.</string>
+    <string name="link_title">Link your watch, once</string>
+    <string name="link_text">Then calls go where you choose, with nothing else to install. On Android’s next screen, scroll down to reach Allow. It also mentions things like contacts and messages, because it is the same for every watch app. This app does not ask for those, so it cannot see them.</string>
+    <string name="link_button">Link %1$s</string>
+    <string name="link_no_watch">I have no watch</string>
 
     <string name="shizuku_ready">The app can move the calls switch for you.</string>
     <string name="shizuku_no_use_title">You move the switch yourself</string>
@@ -50,8 +57,8 @@
     <string name="after_call_text">Changing it now would pull the call to another device.</string>
     <string name="no_partner_title">Nothing to give way to yet</string>
     <string name="no_partner_text">Set your earphones to “Takes calls”. The other device then makes way for them.</string>
-    <string name="failed_title">The switch did not move</string>
-    <string name="failed_text">You can move it by hand in Bluetooth settings. Android said: %1$s</string>
+    <string name="failed_title">That did not work</string>
+    <string name="failed_text">Android said: %1$s</string>
 
     <string name="put_back">Put everything back</string>
     <string name="put_back_text">Turns calls on again for every device. Do this before you remove the app, because Android remembers the switch.</string>

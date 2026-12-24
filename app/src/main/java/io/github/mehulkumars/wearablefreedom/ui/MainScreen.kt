@@ -50,12 +50,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.mehulkumars.wearablefreedom.R
 import io.github.mehulkumars.wearablefreedom.devices.DeviceKind
+import io.github.mehulkumars.wearablefreedom.devices.PairedDevice
 import io.github.mehulkumars.wearablefreedom.rules.CallRule
 import io.github.mehulkumars.wearablefreedom.switcher.ShizukuState
 
 class Actions(
     val allowDevices: () -> Unit = {},
     val openBluetooth: () -> Unit = {},
+    val linkWatch: (address: String) -> Unit = {},
+    val haveNoWatch: () -> Unit = {},
     val getShizuku: () -> Unit = {},
     val openShizuku: () -> Unit = {},
     val allowShizuku: () -> Unit = {},
@@ -111,7 +114,13 @@ fun MainScreen(state: ScreenState, actions: Actions) {
                 }
 
                 else -> {
-                    item { ShizukuNotice(state.shizuku, actions) }
+                    item {
+                        when (state.way) {
+                            Way.Linked -> Fine(stringResource(R.string.linked))
+                            is Way.CanLink -> LinkNotice(state.way.watches, actions)
+                            Way.Switches -> ShizukuNotice(state.shizuku, actions)
+                        }
+                    }
                     state.failure?.let { reason ->
                         item { Notice(stringResource(R.string.failed_title), stringResource(R.string.failed_text, reason)) }
                     }
@@ -132,7 +141,8 @@ fun MainScreen(state: ScreenState, actions: Actions) {
         RuleDialog(
             row = row,
             // Moving the switch by hand every time the earphones come and go helps nobody.
-            automatic = state.shizuku != ShizukuState.NO_USE,
+            automatic = state.way != Way.Switches || state.shizuku != ShizukuState.NO_USE,
+            linked = state.way != Way.Switches,
             onPick = { rule ->
                 choosing = null
                 actions.setRule(row.device.address, rule)
@@ -161,13 +171,43 @@ private fun Header() {
 }
 
 @Composable
-private fun ShizukuNotice(state: ShizukuState, actions: Actions) = when (state) {
-    ShizukuState.READY -> Text(
-        stringResource(R.string.shizuku_ready),
+private fun Fine(text: String) = Text(
+    text,
+    Modifier.widthIn(max = 560.dp).fillMaxWidth(),
+    style = MaterialTheme.typography.bodyMedium,
+    color = MaterialTheme.colorScheme.primary,
+)
+
+@Composable
+private fun LinkNotice(watches: List<PairedDevice>, actions: Actions) {
+    Surface(
         Modifier.widthIn(max = 560.dp).fillMaxWidth(),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.primary,
-    )
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                stringResource(R.string.link_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(stringResource(R.string.link_text), style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(12.dp))
+            for (watch in watches) {
+                Button({ actions.linkWatch(watch.address) }, Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.link_button, watch.name))
+                }
+            }
+            TextButton(actions.haveNoWatch, Modifier.fillMaxWidth()) { Text(stringResource(R.string.link_no_watch)) }
+        }
+    }
+}
+
+@Composable
+private fun ShizukuNotice(state: ShizukuState, actions: Actions) = when (state) {
+    ShizukuState.READY -> Fine(stringResource(R.string.shizuku_ready))
 
     ShizukuState.NO_USE -> Notice(
         title = stringResource(R.string.shizuku_no_use_title),
@@ -285,7 +325,7 @@ private fun PutBack(onClick: () -> Unit) {
 }
 
 @Composable
-private fun RuleDialog(row: DeviceRow, automatic: Boolean, onPick: (CallRule) -> Unit, onDismiss: () -> Unit) {
+private fun RuleDialog(row: DeviceRow, automatic: Boolean, linked: Boolean, onPick: (CallRule) -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
@@ -308,7 +348,7 @@ private fun RuleDialog(row: DeviceRow, automatic: Boolean, onPick: (CallRule) ->
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
-                            Text(stringResource(meaningOf(rule)), style = MaterialTheme.typography.bodyMedium)
+                            Text(stringResource(meaningOf(rule, linked)), style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
@@ -331,9 +371,9 @@ private fun nameOf(rule: CallRule) = when (rule) {
     CallRule.LEAVE_ALONE -> R.string.rule_leave_alone
 }
 
-private fun meaningOf(rule: CallRule) = when (rule) {
+private fun meaningOf(rule: CallRule, linked: Boolean) = when (rule) {
     CallRule.ALWAYS -> R.string.rule_always_meaning
     CallRule.WHEN_FREE -> R.string.rule_when_free_meaning
-    CallRule.NEVER -> R.string.rule_never_meaning
+    CallRule.NEVER -> if (linked) R.string.rule_never_meaning_linked else R.string.rule_never_meaning
     CallRule.LEAVE_ALONE -> R.string.rule_leave_alone_meaning
 }

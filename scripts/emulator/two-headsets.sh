@@ -1,0 +1,159 @@
+#!/usr/bin/env bash
+# A watch and earphones on an Android emulator, and a phone call. Shows who gets the sound without
+# the app, and with it. $1 = folder with the two APKs, $2 = output folder.
+set -uo pipefail
+apks=$1 out=$2
+here=$(cd "$(dirname "$0")" && pwd)
+name=io.github.mehulkumars.wearablefreedom
+package=$name.debug
+number=5550100
+mkdir -p "$out"
+failures=0
+
+say() { echo; echo "== $*"; }
+fail() { echo "FAILED: $*"; failures=$((failures + 1)); }
+picture() { adb exec-out screencap -p > "$out/$1.png"; }
+
+helper() {
+    local paths
+    paths=$(for p in "$package" "$package.test"; do adb shell pm path "$p" | tr -d '\r' | sed 's/^package://'; done | paste -sd:)
+    adb shell "CLASSPATH=$paths app_process / $name.PairingHelper $*" | tr -d '\r'
+}
+sound() { grep -o 'sound o[nf]*' "$out/$1.log" | tail -n 1 | cut -d' ' -f2; }
+who() { for d in watch earphones; do [[ $(sound $d) == on ]] && echo -n "$d "; done; echo; }
+expect() {
+    local got; got=$(who | xargs)
+    echo "sound is on: ${got:-the phone}   (wanted: ${1:-the phone})"
+    [[ $got == "$1" ]] || fail "$2"
+}
+ring() { adb emu gsm call $number > /dev/null; sleep 4; }
+answered() { adb shell dumpsys telephony.registry | grep -q 'mCallState=2'; }
+answer() {
+    for _ in 1 2 3 4; do
+        date +'%s.%3N answering on the phone' >> "$out/watch.log"
+        adb shell input keyevent KEYCODE_CALL; sleep 2
+        answered && break
+    done
+    sleep 6
+    answered || fail "the call was not answered"
+}
+hang_up() { adb emu gsm cancel $number > /dev/null; sleep 4; }
+tap() {
+    adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1
+    adb shell cat /sdcard/screen.xml > "$out/screen.xml"
+    local spot
+    spot=$(python3 - "$out/screen.xml" "$1" <<'PY'
+import re, sys, xml.etree.ElementTree as tree
+for node in tree.parse(sys.argv[1]).iter('node'):
+    if re.fullmatch(sys.argv[2], node.get('text', '')):
+        a, b, c, d = map(int, re.findall(r'\d+', node.get('bounds')))
+        print((a + c) // 2, (b + d) // 2)
+        break
+PY
+    )
+    [[ -n $spot ]] || { echo "no \"$1\" on the screen"; return 1; }
+    # shellcheck disable=SC2086
+    adb shell input tap $spot
+}
+
+say "Two pretend headsets"
+adb install -r "$apks/app-debug.apk" > /dev/null
+adb install -r "$apks/app-debug-androidTest.apk" > /dev/null
+adb shell settings put global hide_error_dialogs 1
+adb shell svc bluetooth disable; sleep 3
+python3 "$here/headset.py" "Pretend Watch" android-netsim:name=watch "$out/watch.log" > "$out/watch.txt" 2>&1 &
+watch_process=$!
+python3 "$here/headset.py" "Pretend Earphones" android-netsim:name=earphones "$out/earphones.log" > "$out/earphones.txt" 2>&1 &
+sleep 4
+watch=$(awk '$2 == "ready" {print $3}' "$out/watch.log")
+earphones=$(awk '$2 == "ready" {print $3}' "$out/earphones.log")
+echo "watch $watch, earphones $earphones"
+adb shell svc bluetooth enable; sleep 5
+echo "pair watch: $(helper pair "$watch")"
+# Android stays busy with a freshly paired device; a restart of Bluetooth clears that.
+adb shell svc bluetooth disable > /dev/null; sleep 5
+adb shell svc bluetooth enable > /dev/null; sleep 5
+echo "pair earphones: $(helper pair "$earphones")"
+# The watch has to be the last one to connect, so take both off first.
+for d in watch earphones; do echo "connect $d: $(helper connect "${!d}")"; done
+for d in watch earphones; do helper disconnect "${!d}" > /dev/null; done
+connected=0
+for d in earphones watch; do
+    result=$(helper connect "${!d}")
+    echo "connect $d again: $result"
+    [[ $result == ok ]] && connected=$((connected + 1))
+done
+if (( connected < 2 )); then
+    # The simulator does not always manage this, and it says nothing about the app.
+    echo "::warning::The pretend headsets did not connect, so this run proved nothing"
+    kill $(jobs -p) 2> /dev/null
+    exit 0
+fi
+sleep 2
+
+say "Without the app: the watch connected last"
+ring; answer; who_without=$(who | xargs)
+echo "sound is on: ${who_without:-the phone}"
+hang_up
+
+say "Link the watch, by tapping through Android's own prompt"
+adb shell pm grant "$package" android.permission.BLUETOOTH_CONNECT
+adb shell am start -W -n "$package/$name.ui.MainActivity" > /dev/null; sleep 8
+tap "Wait" > /dev/null && sleep 5  # a slow emulator complains about its own home screen
+picture 1-app
+tap "Link Pretend Watch"; sleep 6
+picture 2-prompt
+# Newer Android versions only enable the button after the list has been scrolled to its end.
+for _ in 1 2 3; do adb shell input swipe 540 1500 540 1050 150; sleep 1; done
+tap "Allow|ALLOW" || true; sleep 4
+picture 3-linked
+if ! adb shell cmd appops get "$package" MANAGE_ONGOING_CALLS | grep -q allow; then
+    fail "linking through the prompt"
+    adb shell cmd companiondevice associate 0 "$package" "$watch" android.app.role.COMPANION_DEVICE_WATCH; sleep 3
+    adb shell cmd role add-role-holder --user 0 android.app.role.COMPANION_DEVICE_WATCH "$package"; sleep 2
+fi
+echo "right to manage calls: $(adb shell cmd appops get "$package" MANAGE_ONGOING_CALLS | tr -d '\r' | tr '\n' ' ')"
+echo "permissions granted:"
+adb shell dumpsys package "$package" | tr -d '\r' | grep -E 'android\.permission\.[A-Z_]+: granted=true' | sort -u
+adb shell input keyevent KEYCODE_HOME
+
+rule() {
+    adb shell am force-stop "$package"
+    printf '<?xml version="1.0" encoding="utf-8"?><map><string name="%s">ALWAYS</string><string name="%s">%s</string></map>' \
+        $earphones $watch "$1" > "$out/rules.xml"
+    adb push "$out/rules.xml" /data/local/tmp/rules.xml > /dev/null
+    adb shell "run-as $package sh -c 'mkdir -p shared_prefs; cp /data/local/tmp/rules.xml shared_prefs/rules.xml'"
+    adb shell am start -W -n "$package/$name.ui.MainActivity" > /dev/null; sleep 2
+    adb shell input keyevent KEYCODE_HOME; sleep 1
+}
+rule WHEN_FREE
+
+say "With the app: answered on the phone"
+adb logcat -c
+ring; answer; expect earphones "answering on the phone"
+hang_up
+
+say "With the app: answered on the watch"
+ring; kill -USR1 $watch_process; sleep 8; answered || fail "the call was not answered"; expect earphones "answering on the watch"
+hang_up
+
+say "With the app: earphones leave during a call, then come back"
+ring; answer
+echo "disconnect: $(helper disconnect $earphones)"; sleep 6; echo "sound is on: $(who | xargs)"
+echo "connect: $(helper connect $earphones)"; sleep 6; expect earphones "earphones that come back get the call"
+hang_up
+
+say "With the app: a watch that never takes calls, and no earphones"
+rule NEVER
+echo "disconnect: $(helper disconnect $earphones)"
+ring; answer; expect "" "the phone keeps the call"
+hang_up
+
+say "Logs"
+for d in watch earphones; do echo "-- $d"; cat "$out/$d.log"; tail -n 5 "$out/$d.txt"; done
+adb logcat -d -s CallRouter:D | tail -n 60
+adb logcat -d > "$out/logcat.txt"
+kill $(jobs -p) 2> /dev/null
+
+echo; echo "without the app the sound went to: ${who_without:-the phone}; failures with the app: $failures"
+(( failures == 0 )) && [[ $who_without == watch ]]

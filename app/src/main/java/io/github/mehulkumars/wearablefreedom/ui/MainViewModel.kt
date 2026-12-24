@@ -7,6 +7,8 @@ import io.github.mehulkumars.wearablefreedom.auto.Outcome
 import io.github.mehulkumars.wearablefreedom.auto.RecheckJob
 import io.github.mehulkumars.wearablefreedom.auto.Reminder
 import io.github.mehulkumars.wearablefreedom.auto.RuleKeeper
+import io.github.mehulkumars.wearablefreedom.calls.WatchLink
+import io.github.mehulkumars.wearablefreedom.devices.DeviceKind
 import io.github.mehulkumars.wearablefreedom.devices.PairedDevice
 import io.github.mehulkumars.wearablefreedom.devices.PairedDevices
 import io.github.mehulkumars.wearablefreedom.rules.CallRule
@@ -29,9 +31,22 @@ data class DeviceRow(
     val byHand: Boolean? = null,
 )
 
+/** How calls get to the right device. */
+sealed interface Way {
+    /** Linked with the watch. Nothing else is needed. */
+    data object Linked : Way
+
+    /** Not linked yet. [watches] are the devices that could be the watch. */
+    data class CanLink(val watches: List<PairedDevice>) : Way
+
+    /** No watch, so the calls switch has to move, by Shizuku or by hand. */
+    data object Switches : Way
+}
+
 data class ScreenState(
     val allowed: Boolean = true,
     val bluetoothOn: Boolean = true,
+    val way: Way = Way.Linked,
     val shizuku: ShizukuState = ShizukuState.READY,
     val devices: List<DeviceRow> = emptyList(),
     val afterCall: Boolean = false,
@@ -49,6 +64,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val store = RuleStore(app)
     private val paired = PairedDevices(app)
     private val shizuku = ShizukuCalls(app)
+    private val link = WatchLink(app)
     private val keeper = RuleKeeper(app)
     private val turn = Mutex()
 
@@ -73,8 +89,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         refresh()
     }
 
+    fun haveNoWatch() {
+        store.noWatch = true
+        refresh()
+    }
+
+    fun linkFailed(reason: String) {
+        _state.update { it.copy(failure = reason.ifEmpty { "no answer" }) }
+    }
+
     fun putEverythingBack() {
         store.all().keys.forEach { store.set(it, CallRule.LEAVE_ALONE) }
+        store.noWatch = false
+        link.remove()
         refresh()
     }
 
@@ -82,6 +109,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun doneByHand(address: String, on: Boolean) {
         store.rememberSwitches(mapOf(address to on))
         refresh()
+    }
+
+    private fun wayFor(devices: List<PairedDevice>): Way = when {
+        link.isLinked() -> Way.Linked
+        store.noWatch || !link.isPossible() -> Way.Switches
+        // Many watches have names that say nothing, so when none is recognised the owner picks.
+        else -> Way.CanLink(devices.filter { it.kind == DeviceKind.WATCH }.ifEmpty { devices })
     }
 
     private suspend fun show(outcome: Outcome?) {
@@ -93,6 +127,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             ScreenState(
                 allowed = paired.isAllowed(),
                 bluetoothOn = paired.isBluetoothOn(),
+                way = wayFor(devices),
                 shizuku = shizuku.state(),
                 devices = devices.map {
                     DeviceRow(it, rules[it.address] ?: CallRule.LEAVE_ALONE, byHand[it.address])
