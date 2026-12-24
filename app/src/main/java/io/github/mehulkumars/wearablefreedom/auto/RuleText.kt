@@ -41,7 +41,7 @@ class RuleText(
         return look.name.ifEmpty { look.seenAs }.ifEmpty { device }
     }
 
-    private fun marked(device: String) = mark(name(device))
+    private fun marked(device: String) = if (device == ANY_DEVICE) name(device) else mark(name(device))
 
     fun time(minute: Int): String = LocalTime.of(minute / 60, minute % 60).format(clock)
 
@@ -83,6 +83,12 @@ class RuleText(
         is Condition.PhoneIs -> resources.getString(if (condition.charging) R.string.if_charging else R.string.if_not_charging)
     }
 
+    /** A condition in the middle of a sentence. */
+    private fun limit(condition: Condition) = when (condition) {
+        is Condition.Between, is Condition.OnDays -> condition(condition)
+        else -> resources.getString(R.string.rule_while, condition(condition))
+    }
+
     fun action(action: Action): String = when (action) {
         is Action.SetVolume -> resources.getString(
             when (action.sound) {
@@ -104,10 +110,10 @@ class RuleText(
     }
 
     fun sentence(rule: Rule): String {
-        val start = (listOf(trigger(rule.trigger)) + rule.conditions.map(::condition)).joinToString(" ")
+        val start = (listOf(resources.getString(R.string.rule_when, trigger(rule.trigger))) + rule.conditions.map(::limit)).joinToString(" ")
         return resources.getString(R.string.rule_sentence, start, list(rule.actions.map(::action)))
     }
 
     /** The owner's own name for the rule, or else what starts it. */
-    fun title(rule: Rule): String = rule.name.ifEmpty { trigger(rule.trigger) }
+    fun title(rule: Rule): String = rule.name.ifEmpty { resources.getString(R.string.rule_when, trigger(rule.trigger)) }
 }

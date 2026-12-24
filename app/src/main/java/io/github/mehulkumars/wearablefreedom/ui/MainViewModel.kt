@@ -236,10 +236,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val message = withContext(Dispatchers.IO) {
                 try {
-                    // One character more than allowed, so that a file that is too long is noticed.
-                    val text = app.contentResolver.openInputStream(from)?.use { it.readNBytes(SetupFile.MAX_LENGTH + 1) }?.decodeToString()
-                        ?: throw IOException()
-                    val read = SetupFile.read(text)
+                    val text = app.contentResolver.openInputStream(from)?.bufferedReader()?.use { file ->
+                        // One character more than allowed, so that a file that is too long is noticed.
+                        val start = CharArray(SetupFile.MAX_LENGTH + 1)
+                        var length = 0
+                        while (length < start.size) {
+                            val more = file.read(start, length, start.size - length)
+                            if (more < 0) break
+                            length += more
+                        }
+                        String(start, 0, length)
+                    }
+                    val read = SetupFile.read(text ?: throw IOException())
                     app.setup.update { read.setup }
                     val rules = read.setup.rules.size
                     app.resources.getQuantityString(R.plurals.copy_opened, rules, rules)

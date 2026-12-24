@@ -26,6 +26,7 @@ jobs:
           ./gradlew compileDebugKotlin > log.txt 2>&1; echo "exit $?" >> log.txt
           grep -E "^(e|w):|error:|exit|FAILED|went wrong" -A3 log.txt | head -c 60000 || true
           tail -n 5 log.txt
+          for f in $(find app/build -name 'DevicesScreenKt*.class' | head -n 20); do javap -p -c "$f" > j.txt 2>&1; grep -n 'anonymous' j.txt | head -n 8; grep -A30 '<anonymous>(' j.txt | head -n 60; done
       - run: |
           grep -q "exit 0" log.txt || exit 0
           ./gradlew testDebugUnitTest --continue > test.txt 2>&1; echo "exit $?" >> test.txt

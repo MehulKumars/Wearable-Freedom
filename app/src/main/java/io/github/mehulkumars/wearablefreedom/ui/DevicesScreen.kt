@@ -275,8 +275,8 @@ private fun Board(state: UiState, actions: Actions, openDevice: (String) -> Unit
     ) {
         PhoneRow(state)
         Spacer(Modifier.height(12.dp))
-        for (address in order) key(address) {
-            val device = byAddress[address] ?: return@key
+        for (device in order.mapNotNull(byAddress::get)) key(device.address) {
+            val address = device.address
             val up = stringResource(R.string.move_up)
             val down = stringResource(R.string.move_down)
             DeviceRow(
@@ -400,7 +400,7 @@ private fun DeviceRow(device: DeviceView, state: UiState, onOpen: () -> Unit, ha
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            Quiet(standing(device, state))
+            Quiet(standing(device, state), Modifier.padding(top = 1.dp))
         }
         if (device.battery != null) {
             Text(

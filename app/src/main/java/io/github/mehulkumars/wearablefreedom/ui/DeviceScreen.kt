@@ -145,7 +145,7 @@ private fun Calls(device: DeviceView, state: UiState, actions: Actions) = Sectio
                 Spacer(Modifier.width(14.dp))
                 Column {
                     Text(stringResource(nameOf(rule)), style = MaterialTheme.typography.bodyLarge)
-                    Quiet(stringResource(meaningOf(rule, state.way)))
+                    Quiet(stringResource(meaningOf(rule, state.way)), Modifier.padding(top = 2.dp))
                 }
             }
         }

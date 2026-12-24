@@ -190,7 +190,7 @@ fun SwitchRow(title: String, text: String?, on: Boolean, onChange: (Boolean) -> 
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
-            if (text != null) Quiet(text)
+            if (text != null) Quiet(text, Modifier.padding(top = 2.dp))
         }
         Spacer(Modifier.width(16.dp))
         Switch(on, onCheckedChange = null)
@@ -238,7 +238,7 @@ fun LinkRow(@DrawableRes icon: Int, title: String, text: String? = null, tint: C
         Spacer(Modifier.width(16.dp))
         Column {
             Text(title, style = MaterialTheme.typography.bodyLarge)
-            if (text != null) Quiet(text)
+            if (text != null) Quiet(text, Modifier.padding(top = 2.dp))
         }
     }
 }

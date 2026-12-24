@@ -88,7 +88,7 @@ private fun EntryRow(entry: Entry, state: UiState) {
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f).padding(top = 6.dp)) {
             Text(entry.title, style = MaterialTheme.typography.bodyLarge)
-            if (entry.detail.isNotEmpty()) Quiet(entry.detail)
+            if (entry.detail.isNotEmpty()) Quiet(entry.detail, Modifier.padding(top = 2.dp))
         }
         Spacer(Modifier.width(12.dp))
         Quiet(timeOf(entry.at), Modifier.padding(top = 8.dp))
