@@ -50,7 +50,7 @@ object PairingHelper {
                     if (device.bondState == BluetoothDevice.BOND_NONE) pair.invoke(device, BluetoothDevice.TRANSPORT_BREDR)
                     runCatching { device.setPairingConfirmation(true) }
                     device.bondState == BluetoothDevice.BOND_BONDED
-                }
+                } && knowsHeadset(device)
             }
 
             "connect" -> {
@@ -58,7 +58,10 @@ object PairingHelper {
                 val connect = headset.javaClass.getMethod("connect", type)
                 wait(seconds = 90) {
                     val state = headset.getConnectionState(device)
-                    if (state == BluetoothProfile.STATE_DISCONNECTED) connect.invoke(headset, device)
+                    if (state == BluetoothProfile.STATE_DISCONNECTED) {
+                        if (device.uuids.isNullOrEmpty()) device.fetchUuidsWithSdp()
+                        connect.invoke(headset, device)
+                    }
                     state == BluetoothProfile.STATE_CONNECTED
                 }
             }
@@ -69,6 +72,15 @@ object PairingHelper {
             }
 
             else -> error("unknown command $command")
+        }
+    }
+
+    /** Asks again and again what the device can do, because Android sometimes loses the first answer. */
+    private fun knowsHeadset(device: BluetoothDevice): Boolean {
+        var tries = 0
+        return wait(seconds = 60) {
+            if (tries++ % 10 == 0) device.fetchUuidsWithSdp()
+            device.uuids.orEmpty().any { it.uuid.toString().startsWith("0000111e") }
         }
     }
 
