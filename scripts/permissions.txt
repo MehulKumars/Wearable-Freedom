@@ -1,0 +1,4 @@
+android.permission.BLUETOOTH_CONNECT
+android.permission.POST_NOTIFICATIONS
+io.github.mehulkumars.wearablefreedom.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
+moe.shizuku.manager.permission.API_V23
