@@ -60,9 +60,11 @@ watch=$(awk '$2 == "ready" {print $3}' "$out/watch.log")
 earphones=$(awk '$2 == "ready" {print $3}' "$out/earphones.log")
 echo "watch $watch, earphones $earphones"
 adb shell svc bluetooth enable; sleep 5
-for d in watch earphones; do
-    echo "pair $d: $(helper pair "${!d}")"
-done
+echo "pair watch: $(helper pair "$watch")"
+# Android stays busy with a freshly paired device; a restart of Bluetooth clears that.
+adb shell svc bluetooth disable > /dev/null; sleep 5
+adb shell svc bluetooth enable > /dev/null; sleep 5
+echo "pair earphones: $(helper pair "$earphones")"
 for d in earphones watch; do echo "connect $d: $(helper connect "${!d}")"; done
 sleep 2
 cat "$out"/{watch,earphones}.log
@@ -85,9 +87,19 @@ adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1; adb shell cat /s
 adb shell input swipe 540 1700 540 900 300; sleep 1; adb shell input swipe 540 1700 540 900 300; sleep 1
 tap "Allow|ALLOW" || true; sleep 4
 picture 3-linked
+link_state() {
+    adb shell cmd companiondevice list 0
+    adb shell cmd role get-role-holders --user 0 android.app.role.COMPANION_DEVICE_WATCH
+    adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1; adb shell cat /sdcard/screen.xml | grep -oE '(text="[^"]+"|enabled="false")' | head -n 16
+    adb logcat -d | grep -iE 'companiondevice|CDM_|RoleC|RoleMan|AssociationRequests' | tail -n 25 | cut -c1-220
+    adb exec-out screencap -p > /tmp/s.png; convert /tmp/s.png -resize 400x -quality 70 /tmp/s.jpg && { echo "PICTURE link-$1"; base64 -w 4000 /tmp/s.jpg; echo END; }
+}
+link_state a
 if ! adb shell cmd appops get "$package" MANAGE_ONGOING_CALLS | grep -q allow; then
     fail "linking through the prompt"
     adb shell cmd companiondevice associate 0 "$package" "$watch" android.app.role.COMPANION_DEVICE_WATCH; sleep 3
+    link_state b
+    adb shell cmd role add-role-holder --user 0 android.app.role.COMPANION_DEVICE_WATCH "$package"; sleep 2
 fi
 echo "right to manage calls: $(adb shell cmd appops get "$package" MANAGE_ONGOING_CALLS | tr -d '\r' | tr '\n' ' ')"
 echo "permissions granted:"
