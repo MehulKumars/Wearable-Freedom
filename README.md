@@ -2,7 +2,7 @@
 
 Use your watch and earphones on your terms: you choose which Bluetooth device gets phone calls.
 
-**Status: early test build.** The calls switch is tested on Android emulators. It has not been tried with real watches and earphones yet.
+**Status: early test build.** Moving the calls switch is tested on Android 13 to 16 emulators, both through Shizuku and from a computer. It has not been tried with real watches and earphones yet.
 
 ## The problem
 
@@ -26,11 +26,11 @@ If you use the watch maker's own app, a watch that never takes calls may also st
 ## Install
 
 1. Open the newest successful run under [Actions](../../actions) and download `wearable-freedom-test-build`. GitHub asks you to sign in for this.
-2. Unzip it and install the APK. The phone needs Android 12 or newer.
+2. Unzip it and install the APK. The phone needs Android 12 or newer, and Android 13 or newer for automatic switching.
 
 ## Let the app move the switch
 
-Android keeps the switch for its own settings. There are three ways around that:
+Android keeps the switch for its own settings. There are three ways around that. On Android 12, only the last one works.
 
 - **Shizuku**, for automatic switching. [Shizuku](https://shizuku.rikka.app/) is a free app that lends other apps the rights of a connected computer, without rooting the phone. It usually has to be started again after the phone restarts.
 - **A computer, once.** This is enough for "Never takes calls", because Android remembers the switch:

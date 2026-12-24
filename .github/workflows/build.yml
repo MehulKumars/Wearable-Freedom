@@ -56,13 +56,21 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [31, 33, 34, 35, 36]
+        api: [31, 32, 33, 34, 35, 36]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: apks
           path: apks
+      - name: Get Shizuku
+        if: matrix.api >= 33
+        run: |
+          gh release download v13.6.0 --repo RikkaApps/Shizuku --pattern '*.apk' --dir shizuku
+          ls shizuku
+          mv shizuku/*.apk apks/shizuku.apk
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: Let the emulator use the processor directly
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

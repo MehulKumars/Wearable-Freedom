@@ -30,6 +30,8 @@
     <string name="no_devices_text">Pair your watch or earphones in Bluetooth settings, then come back.</string>
 
     <string name="shizuku_ready">The app can move the calls switch for you.</string>
+    <string name="shizuku_no_use_title">You move the switch yourself</string>
+    <string name="shizuku_no_use_text">Android 12 does not let any app move the calls switch. Choose here, and the app tells you which switch to move. Android 13 and newer can do it by itself.</string>
     <string name="shizuku_missing_title">Moving the switch by itself needs Shizuku</string>
     <string name="shizuku_missing_text">Android keeps the calls switch for its own settings. Shizuku is a free app that lends this app the right to move it, without rooting the phone. Without it, you can still choose here and move the switch by hand.</string>
     <string name="shizuku_missing_button">Get Shizuku</string>
