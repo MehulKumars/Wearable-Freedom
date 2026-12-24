@@ -21,12 +21,21 @@ object PairingHelper {
         Looper.prepareMainLooper()
         CallsSwitch.systemContext()
         thread {
-            val done = runCatching { CallsSwitch.open().use { it.run(args[0], args[1]) } }
+            val done = runCatching { open().use { it.run(args[0], args[1]) } }
             println(done.fold({ if (it) "ok" else "timed out" }, { "failed: $it" }))
             System.out.flush()
             exitProcess(if (done.getOrDefault(false)) 0 else 1)
         }
         Looper.loop()
+    }
+
+    /** Bluetooth takes its time to start on an emulator. */
+    private fun open(): CallsSwitch {
+        repeat(30) {
+            runCatching { return CallsSwitch.open() }
+            Thread.sleep(1_000)
+        }
+        return CallsSwitch.open()
     }
 
     private fun CallsSwitch.run(command: String, address: String): Boolean {

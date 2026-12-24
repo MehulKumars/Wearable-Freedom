@@ -4,9 +4,9 @@
 It calls itself a plain headset, as many cheap watches do, and writes down when the phone sends
 it the sound of a call:
 
-    headset.py NAME ADDRESS TRANSPORT LOG
+    headset.py NAME TRANSPORT LOG
 
-Send it SIGUSR1 to answer a ringing call, as if somebody tapped the watch.
+The simulator picks its Bluetooth address, which is the first thing in the log. Send it SIGUSR1 to answer a ringing call, as if somebody tapped the watch.
 """
 import asyncio
 import signal
@@ -29,13 +29,12 @@ CONFIGURATION = hfp.HfConfiguration(
 
 
 class Headset:
-    def __init__(self, name, address, source, sink, log):
+    def __init__(self, name, source, sink, log):
         self.log_file = open(log, 'a', buffering=1)
         self.phone = None
         self.device = Device.from_config_with_hci(
             DeviceConfiguration(
                 name=name,
-                address=hci.Address(address, hci.Address.PUBLIC_DEVICE_ADDRESS),
                 class_of_device=HEADSET,
                 classic_enabled=True,
                 le_enabled=False,
@@ -62,7 +61,7 @@ class Headset:
         await self.device.power_on()
         await self.device.set_discoverable(True)
         await self.device.set_connectable(True)
-        self.log('ready')
+        self.log(f'ready {self.device.public_address.to_string(with_type_qualifier=False)}')
 
     def on_connection(self, connection):
         if connection.transport != PhysicalTransport.BR_EDR:
@@ -96,9 +95,9 @@ class Headset:
         await self.phone.answer_incoming_call()
 
 
-async def main(name, address, transport, log):
+async def main(name, transport, log):
     async with await open_transport(transport) as (source, sink):
-        headset = Headset(name, address, source, sink, log)
+        headset = Headset(name, source, sink, log)
         asyncio.get_running_loop().add_signal_handler(
             signal.SIGUSR1, lambda: asyncio.create_task(headset.answer())
         )

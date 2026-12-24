@@ -6,8 +6,6 @@ apks=$1 out=$2
 here=$(cd "$(dirname "$0")" && pwd)
 name=io.github.mehulkumars.wearablefreedom
 package=$name.debug
-watch=DA:4C:10:DE:17:01
-earphones=DA:4C:10:DE:17:02
 number=5550100
 mkdir -p "$out"
 failures=0
@@ -53,11 +51,14 @@ say "Two pretend headsets"
 adb install -r "$apks/app-debug.apk" > /dev/null
 adb install -r "$apks/app-debug-androidTest.apk" > /dev/null
 adb shell svc bluetooth disable; sleep 3
-python3 "$here/headset.py" "Pretend Watch" $watch android-netsim:name=watch "$out/watch.log" > "$out/watch.txt" 2>&1 &
+python3 "$here/headset.py" "Pretend Watch" android-netsim:name=watch "$out/watch.log" > "$out/watch.txt" 2>&1 &
 watch_process=$!
-python3 "$here/headset.py" "Pretend Earphones" $earphones android-netsim:name=earphones "$out/earphones.log" > "$out/earphones.txt" 2>&1 &
+python3 "$here/headset.py" "Pretend Earphones" android-netsim:name=earphones "$out/earphones.log" > "$out/earphones.txt" 2>&1 &
 sleep 4
-adb shell svc bluetooth enable; sleep 8
+watch=$(awk '$2 == "ready" {print $3}' "$out/watch.log")
+earphones=$(awk '$2 == "ready" {print $3}' "$out/earphones.log")
+echo "watch $watch, earphones $earphones"
+adb shell svc bluetooth enable; sleep 5
 for d in earphones watch; do
     echo "pair $d: $(helper pair "${!d}")"
     echo "connect $d: $(helper connect "${!d}")"
