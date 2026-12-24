@@ -7,18 +7,21 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.pm.PackageManager
-import java.util.UUID
 
-enum class DeviceKind { WATCH, EARPHONES, SPEAKER, CAR }
-
+/**
+ * @property takesCalls whether it has a microphone and speaker for calls, as earphones and watches do
+ * @property battery percent, or null when the device does not say
+ */
 data class PairedDevice(
     val address: String,
     val name: String,
     val kind: DeviceKind,
     val connected: Boolean,
+    val takesCalls: Boolean = true,
+    val battery: Int? = null,
 )
 
-/** The paired devices that can take phone calls. */
+/** The paired devices that play sound. */
 @SuppressLint("MissingPermission")
 class PairedDevices(private val context: Context) {
     private val adapter get() = context.getSystemService(BluetoothManager::class.java)?.adapter
@@ -30,20 +33,27 @@ class PairedDevices(private val context: Context) {
 
     fun list(): List<PairedDevice> {
         if (!isAllowed() || !isBluetoothOn()) return emptyList()
-        return adapter?.bondedDevices.orEmpty()
-            .filter(::takesCalls)
-            .map { device ->
-                val name = device.alias ?: device.name ?: device.address
-                PairedDevice(device.address, name, kindOf(device, name), isConnected(device))
-            }
-            .sortedWith(compareByDescending(PairedDevice::connected).thenBy { it.name.lowercase() })
+        return adapter?.bondedDevices.orEmpty().mapNotNull { device ->
+            val services = device.uuids?.map { it.uuid.toString().substring(4, 8) }.orEmpty()
+            // A watch often pairs twice, once for data and once for calls. Only the second one plays sound.
+            if (services.isEmpty() && device.type == BluetoothDevice.DEVICE_TYPE_LE) return@mapNotNull null
+            if (services.isNotEmpty() && services.none { it in CALLS || it in MUSIC }) return@mapNotNull null
+            val name = device.alias ?: device.name ?: device.address
+            val connected = isConnected(device)
+            PairedDevice(
+                address = device.address,
+                name = name,
+                kind = kindOf(device, name),
+                connected = connected,
+                takesCalls = services.isEmpty() || services.any { it in CALLS },
+                battery = if (connected) battery(device) else null,
+            )
+        }
     }
 
-    /** A watch often pairs twice, once for data and once for calls. Only the second one matters. */
-    private fun takesCalls(device: BluetoothDevice): Boolean {
-        val services = device.uuids?.map { it.uuid }.orEmpty()
-        if (services.isEmpty()) return device.type != BluetoothDevice.DEVICE_TYPE_LE
-        return services.any { it == HANDS_FREE || it == HEADSET }
+    fun connected(): Set<String> {
+        if (!isAllowed() || !isBluetoothOn()) return emptySet()
+        return adapter?.bondedDevices.orEmpty().filter(::isConnected).map { it.address }.toSet()
     }
 
     private fun kindOf(device: BluetoothDevice, name: String): DeviceKind {
@@ -64,9 +74,21 @@ class PairedDevices(private val context: Context) {
         BluetoothDevice::class.java.getMethod("isConnected").invoke(device) as Boolean
     }.getOrDefault(false)
 
-    private companion object {
-        val HANDS_FREE: UUID = UUID.fromString("0000111e-0000-1000-8000-00805f9b34fb")
-        val HEADSET: UUID = UUID.fromString("00001108-0000-1000-8000-00805f9b34fb")
-        val WATCH_NAME = Regex("""\b(watch|band)\b""", RegexOption.IGNORE_CASE)
+    /** Not public either. Without it, the app simply shows no battery. */
+    @SuppressLint("DiscouragedPrivateApi")
+    private fun battery(device: BluetoothDevice): Int? = runCatching {
+        BluetoothDevice::class.java.getMethod("getBatteryLevel").invoke(device) as Int
+    }.getOrNull()?.takeIf { it in 0..100 }
+
+    companion object {
+        /** Sent when a device reports its battery, to apps that are awake. */
+        const val BATTERY_CHANGED = "android.bluetooth.device.action.BATTERY_LEVEL_CHANGED"
+
+        /** Hands-free and headset. */
+        private val CALLS = setOf("111e", "1108")
+
+        /** Music in the usual way, and over Bluetooth LE. */
+        private val MUSIC = setOf("110b", "184e")
+        private val WATCH_NAME = Regex("""\b(watch|band)\b""", RegexOption.IGNORE_CASE)
     }
 }

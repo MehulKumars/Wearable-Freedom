@@ -9,8 +9,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import io.github.mehulkumars.wearablefreedom.App
 import io.github.mehulkumars.wearablefreedom.R
-import io.github.mehulkumars.wearablefreedom.rules.RuleStore
 import io.github.mehulkumars.wearablefreedom.ui.MainActivity
 
 /** Tells the owner, once, that calls may go to the wrong device until they step in. */
@@ -25,12 +25,11 @@ object Reminder {
         }
     }
 
-    fun after(context: Context, outcome: Outcome) {
+    fun after(context: App, outcome: Outcome) {
         val manager = context.getSystemService(NotificationManager::class.java)
         if (outcome.byHand.isEmpty()) return clear(context, outcome)
-        val store = RuleStore(context)
-        if (store.reminded || !isAllowed(context)) return
-        store.reminded = true
+        if (context.memory.reminded || !isAllowed(context)) return
+        context.memory.reminded = true
 
         manager.createNotificationChannel(
             NotificationChannel(

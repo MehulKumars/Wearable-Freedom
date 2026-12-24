@@ -19,7 +19,7 @@ class RecheckJob : JobService() {
         work = app.scope.launch {
             var again = false
             try {
-                val outcome = RuleKeeper(app).apply()
+                val outcome = app.keeper.apply()
                 Reminder.after(app, outcome)
                 again = outcome.afterCall
             } finally {

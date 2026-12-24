@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothStatusCodes
 import android.content.AttributionSource
 import android.content.Context
 import android.content.ContextWrapper
@@ -41,6 +42,15 @@ internal class CallsSwitch private constructor(
                 .invoke(headset, adapter.getRemoteDevice(address), policy)
         }
         return isOn(address) == on
+    }
+
+    /** Asks Android to connect or disconnect everything the device can do. The answer only means "I will try". */
+    fun connect(address: String, connect: Boolean): Boolean {
+        val device = adapter.getRemoteDevice(address)
+        val answer = unwrapped {
+            BluetoothDevice::class.java.getMethod(if (connect) "connect" else "disconnect").invoke(device)
+        }
+        return answer == BluetoothStatusCodes.SUCCESS
     }
 
     fun pairedDevices(): List<BluetoothDevice> = adapter.bondedDevices.orEmpty().toList()

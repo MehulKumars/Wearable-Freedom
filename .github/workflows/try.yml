@@ -1,0 +1,49 @@
+name: Try
+on:
+  push:
+    branches: [next]
+permissions:
+  contents: read
+concurrency:
+  group: try
+  cancel-in-progress: true
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - run: |
+          ./gradlew compileDebugKotlin > log.txt 2>&1; echo "exit $?" >> log.txt
+          grep -E "^(e|w):|error:|exit|FAILED|went wrong" -A3 log.txt | head -c 60000 || true
+          tail -n 5 log.txt
+      - run: |
+          grep -q "exit 0" log.txt || exit 0
+          ./gradlew testDebugUnitTest --continue > test.txt 2>&1; echo "exit $?" >> test.txt
+          grep -vE "^$|UP-TO-DATE|NO-SOURCE" test.txt | tail -n 150
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as t
+          for f in glob.glob('app/build/test-results/**/*.xml', recursive=True):
+              r=t.parse(f).getroot(); print(r.get('name'), r.get('tests'), 'tests', r.get('failures'), 'failed', r.get('errors'), 'errors')
+              for c in r.iter('testcase'):
+                  for x in list(c.findall('failure'))+list(c.findall('error')): print('FAILURE', c.get('name'), (x.text or '')[:2500])
+          PY
+      - run: |
+          pip install --quiet pillow
+          python3 - <<'PY'
+          import base64, glob, io, os
+          from PIL import Image
+          for f in sorted(glob.glob('app/build/pictures/*.png')):
+              i=Image.open(f).convert('RGB'); i.thumbnail((700, 1000)); b=io.BytesIO(); i.save(b,'JPEG',quality=82)
+              print('PICTURE', os.path.basename(f)[:-4], base64.b64encode(b.getvalue()).decode(), 'END')
+          PY
+      - run: |
+          grep -q "exit 0" log.txt || exit 0
+          ./gradlew lintDebug assemblePreview assembleDebug assembleDebugAndroidTest --continue > rest.txt 2>&1; echo "exit $?" >> rest.txt
+          grep -E "^(e|w):|error:|Error:|Warning:|exit|FAILED|went wrong|R8|Missing class" -A2 rest.txt | head -c 40000 || true
+          ls -la app/build/outputs/apk/*/*.apk || true

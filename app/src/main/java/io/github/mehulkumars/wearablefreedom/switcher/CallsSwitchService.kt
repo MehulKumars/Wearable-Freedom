@@ -16,6 +16,8 @@ class CallsSwitchService() : ICallsSwitch.Stub() {
 
     override fun set(address: String, on: Boolean): Boolean = reported { switch.set(address, on) }
 
+    override fun connect(address: String, connect: Boolean): Boolean = reported { switch.connect(address, connect) }
+
     override fun destroy(): Unit = exitProcess(0)
 
     /** Only a few exception types survive the trip to the app's process. */
