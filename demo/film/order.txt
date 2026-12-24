@@ -1,0 +1,46 @@
+mark 30 drag
+touch 30 950 949
+touch 31 950 949
+touch 32 950 949
+touch 33 950 949
+touch 34 950 949
+touch 35 950 949
+touch 36 950 949
+touch 37 950 948
+touch 38 950 945
+touch 39 950 941
+touch 40 950 935
+touch 41 950 928
+touch 42 950 919
+touch 43 950 909
+touch 44 950 898
+touch 45 950 886
+touch 46 950 874
+touch 47 950 860
+touch 48 950 846
+touch 49 950 833
+touch 50 950 819
+touch 51 950 805
+touch 52 950 791
+touch 53 950 779
+touch 54 950 767
+touch 55 950 756
+touch 56 950 746
+touch 57 950 737
+touch 58 950 730
+touch 59 950 724
+touch 60 950 720
+touch 61 950 717
+touch 62 950 717
+touch 63 950 717
+touch 64 950 717
+touch 65 950 717
+touch 66 950 717
+touch 67 950 717
+touch 68 950 717
+mark 69 dropped
+mark 129 call
+mark 204 hung up
+mark 230 left
+mark 300 back
+frames 345 1030 2230

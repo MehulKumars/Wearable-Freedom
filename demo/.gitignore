@@ -1,0 +1,3 @@
+out/
+film/*.raw
+__pycache__/
