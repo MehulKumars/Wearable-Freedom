@@ -1,0 +1,44 @@
+name: Film
+on:
+  push:
+    branches: [demo-video]
+permissions:
+  contents: read
+concurrency:
+  group: film
+  cancel-in-progress: true
+jobs:
+  film:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    continue-on-error: true
+    defaults:
+      run:
+        shell: bash {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg) > /dev/null 2>&1; ffmpeg -version | head -1
+      - run: |
+          ./gradlew testDebugUnitTest --tests '*DemoFilm*' --continue > test.txt 2>&1; echo "exit $?" >> test.txt
+          grep -E '^(e|w):|exit|FAILED|went wrong|status code' -A2 test.txt | head -n 60
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as t
+          for f in glob.glob('app/build/test-results/**/*Film*.xml', recursive=True):
+              for c in t.parse(f).getroot().iter('testcase'):
+                  bad=list(c.findall('failure'))+list(c.findall('error')); print('CASE', c.get('name'), c.get('time'), 'bad' if bad else 'good')
+                  for x in bad: print((x.text or '')[:1500])
+          PY
+      - run: |
+          python3 - <<'PY'
+          import base64, glob, os
+          for f in sorted(glob.glob('app/build/film/*')):
+              if f.endswith('.log'): continue
+              b=base64.b64encode(open(f,'rb').read()).decode(); n=os.path.basename(f)
+              for i in range(0,len(b),30000): print('CLIP',n,i//30000,b[i:i+30000])
+              print('CLIPEND',n,len(b))
+          PY
