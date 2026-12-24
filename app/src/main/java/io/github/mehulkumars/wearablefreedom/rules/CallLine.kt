@@ -61,7 +61,11 @@ fun betterPlace(line: CallLine, sound: CallSound, available: Set<String>): CallS
     val taker = line.taker(available)?.let(CallSound::OnDevice)
     return when (sound) {
         CallSound.Elsewhere -> null
-        CallSound.OnPhone, CallSound.Unsettled -> taker
+        CallSound.OnPhone -> taker
+        // When only devices that never take calls are here, there is no need to wait and see.
+        CallSound.Unsettled -> taker ?: CallSound.OnPhone.takeIf {
+            available.isNotEmpty() && available.all { line.ruleFor(it) == CallRule.NEVER }
+        }
         is CallSound.OnDevice -> when (line.ruleFor(sound.address)) {
             CallRule.LEAVE_ALONE -> null
             CallRule.IN_LINE -> taker.takeIf { it != sound }

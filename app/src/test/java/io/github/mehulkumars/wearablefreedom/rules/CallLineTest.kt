@@ -30,6 +30,7 @@ class CallLineTest {
         assertEquals(on(earphones), betterPlace(line, CallSound.OnPhone, both))
         assertEquals(on(earphones), betterPlace(line, CallSound.Unsettled, both))
         assertEquals(CallSound.OnPhone, betterPlace(quietWatch, on(watch), setOf(watch)))
+        assertEquals(CallSound.OnPhone, betterPlace(quietWatch, CallSound.Unsettled, setOf(watch)))
     }
 
     @Test
@@ -37,6 +38,7 @@ class CallLineTest {
         assertNull(betterPlace(line, on(earphones), both))
         assertNull(betterPlace(line, on(watch), setOf(watch)))
         assertNull(betterPlace(line, CallSound.Elsewhere, both))
+        assertNull(betterPlace(quietWatch, CallSound.Unsettled, setOf(watch, car)))
         assertNull(betterPlace(CallLine(), on(watch), both))
         assertNull(betterPlace(line, CallSound.OnPhone, emptySet()))
     }

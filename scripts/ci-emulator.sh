@@ -102,8 +102,11 @@ if (( api >= 34 )); then
     wait_for 15 eval '! running' || adb shell am crash "$package" || true
     sleep 2
     running && echo "Android keeps the app running, so this proves nothing"
-    link=$(adb shell cmd companiondevice list 0 | tr -d '\r' | grep -i "$package" | grep -i "$device" | grep -oE '(^| )[0-9]+( |$)' | tr -d ' ' | head -n 1)
-    adb shell cmd companiondevice list 0
+    links=$(adb shell cmd companiondevice list 0 | tr -d '\r')
+    # The list looks different in every version. Newer ones begin with the highest number given out.
+    link=$(sed -n 's/^Max ID: *//p' <<< "$links")
+    [[ -n $link ]] || link=$(grep -i "$device" <<< "$links" | grep -oE '[0-9]+$' | tail -n 1)
+    echo "$links"
     if [[ -n $link ]]; then
         adb shell cmd companiondevice simulate-device-appeared "$link" || adb shell cmd companiondevice simulate-device-event "$link" 2 || true
         wait_for 15 running || give_up "the app did not wake up"
