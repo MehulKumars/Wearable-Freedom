@@ -1,12 +1,12 @@
 package io.github.mehulkumars.wearablefreedom.ui
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.inspector.WindowInspector
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -15,12 +15,12 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
+import androidx.core.graphics.withTranslation
 import io.github.mehulkumars.wearablefreedom.rules.Action
 import io.github.mehulkumars.wearablefreedom.rules.CallRule
 import io.github.mehulkumars.wearablefreedom.rules.Rule
@@ -61,10 +61,18 @@ class ScreenTest {
 
     private fun picture(name: String) {
         compose.waitForIdle()
-        val folder = File("build/pictures").apply { mkdirs() }
-        File(folder, "$name.png").outputStream().use {
-            compose.onRoot().captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it)
+        // Sheets and dialogs are windows of their own, on top of the first one.
+        val windows = WindowInspector.getGlobalWindowViews()
+        val bitmap = Bitmap.createBitmap(windows.first().width, windows.first().height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        compose.runOnUiThread {
+            for (window in windows) {
+                val place = IntArray(2).also(window::getLocationOnScreen)
+                canvas.withTranslation(place[0].toFloat(), place[1].toFloat()) { window.draw(this) }
+            }
         }
+        val folder = File("build/pictures").apply { mkdirs() }
+        File(folder, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     @Test

@@ -277,33 +277,27 @@ private fun Board(state: UiState, actions: Actions, openDevice: (String) -> Unit
         Spacer(Modifier.height(12.dp))
         for (address in order) key(address) {
             val device = byAddress[address] ?: return@key
-            val onDrag by rememberUpdatedState { by: Float -> drag(address, by) }
-            val onDrop by rememberUpdatedState {
-                scope.launch {
-                    animate(shift, 0f) { value, _ -> shift = value }
-                    held = null
-                }
-                if (order != given) actions.setOrder(order)
-            }
             val up = stringResource(R.string.move_up)
             val down = stringResource(R.string.move_down)
             DeviceRow(
                 device, state,
                 onOpen = { openDevice(address) },
-                handle = Modifier.pointerInput(address) {
-                    detectDragGestures(
-                        onDragStart = {
-                            held = address
-                            shift = 0f
-                            haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-                        },
-                        onDragEnd = { onDrop() },
-                        onDragCancel = { onDrop() },
-                    ) { change, amount ->
-                        change.consume()
-                        onDrag(amount.y)
-                    }
-                },
+                handle = dragHandle(
+                    address,
+                    onStart = {
+                        held = address
+                        shift = 0f
+                        haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                    },
+                    onDrag = { drag(address, it) },
+                    onDrop = {
+                        scope.launch {
+                            animate(shift, 0f) { value, _ -> shift = value }
+                            held = null
+                        }
+                        if (order != given) actions.setOrder(order)
+                    },
+                ),
                 node = Modifier.onGloballyPositioned { node ->
                     val around = board?.takeIf { it.isAttached } ?: return@onGloballyPositioned
                     nodes[address] = around.localPositionOf(node, Offset(0f, node.size.height / 2f))
@@ -319,6 +313,24 @@ private fun Board(state: UiState, actions: Actions, openDevice: (String) -> Unit
                         )
                     },
             )
+        }
+    }
+}
+
+/** The gesture lives as long as the row, so it always asks for the newest version of what to do. */
+@Composable
+private fun dragHandle(key: Any, onStart: () -> Unit, onDrag: (Float) -> Unit, onDrop: () -> Unit): Modifier {
+    val start = rememberUpdatedState(onStart)
+    val drag = rememberUpdatedState(onDrag)
+    val drop = rememberUpdatedState(onDrop)
+    return Modifier.pointerInput(key) {
+        detectDragGestures(
+            onDragStart = { start.value() },
+            onDragEnd = { drop.value() },
+            onDragCancel = { drop.value() },
+        ) { change, amount ->
+            change.consume()
+            drag.value(amount.y)
         }
     }
 }
