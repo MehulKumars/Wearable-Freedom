@@ -86,7 +86,25 @@ In Settings, tap **Put everything back**. It removes the links and turns on any 
 
 ## How well it works
 
-@@RESULTS@@
+All of this was measured on Android emulators, not on real phones.
+
+With a pretend watch and earphones on Android 14, both connected, the watch last:
+
+| | Without the app | With the app |
+| --- | --- | --- |
+| Answered on the phone | Watch | Earphones |
+| Answered on the watch | Not measured | Earphones |
+| Earphones leave during a call and come back | Not measured | Watch, then earphones |
+| Watch set to never, no earphones | Not measured | Phone |
+
+The sound can be on the watch for up to half a second before it moves. In the same test, a rule for the moment the earphones connect was done 0.1 seconds later, with the app in the background. `scripts/emulator/two-headsets.sh` runs this test.
+
+| Checked on every version | 12 | 12L | 13 | 14 | 15 | 16 | 17 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Rules run in the background when a call comes and ends | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
+| Android wakes the app for a linked device after it was stopped | Not tested | Not tested | Not tested | Yes | Yes | Yes | Yes |
+| The calls switch moves, for phones without a watch | Not possible | Not possible | Yes | Yes | Yes | Yes | Yes |
+| The app moves it through Shizuku | Not possible | Not possible | Yes | Yes | Yes | Yes | Not tested |
 
 ## What is next
 

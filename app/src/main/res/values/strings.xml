@@ -257,7 +257,7 @@
     <string name="check_calls_by_hand">You move the calls switch yourself for now</string>
     <string name="check_battery">Battery saving</string>
     <string name="check_battery_good">Android lets the app start when a device connects</string>
-    <string name="check_battery_bad">Android may stop the app. Tap, find Wearable Freedom, and choose not to optimise it.</string>
+    <string name="check_battery_bad">Set to Restricted, so rules cannot start by themselves. Tap, then change battery use to Optimised.</string>
     <string name="check_autostart">Autostart</string>
     <string name="check_autostart_text">This phone has a switch of its own for it. Tap, and make sure Wearable Freedom is on.</string>
     <string name="check_notifications">Notifications</string>

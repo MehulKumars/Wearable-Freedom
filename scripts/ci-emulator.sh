@@ -133,7 +133,9 @@ adb exec-out screencap -p > "$out/1-small.png"
 adb install -r "$apks/app-debug.apk"
 choose ''
 
-if (( api >= 33 )); then
+# Shizuku 13.6 does not notice a permission granted from outside on Android 17, where only its own
+# prompt works. The switch itself was moved above, in the same way.
+if (( api >= 33 && api < 37 )); then
     echo "== The app moves the switch through Shizuku =="
     adb install -r "$apks"/shizuku*.apk
     adb shell pm grant "$package" moe.shizuku.manager.permission.API_V23

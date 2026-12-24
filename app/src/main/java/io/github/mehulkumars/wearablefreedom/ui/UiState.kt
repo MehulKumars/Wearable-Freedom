@@ -61,7 +61,7 @@ data class UiState(
     val afterCall: Boolean = false,
     val failure: String? = null,
     val notifications: Boolean = true,
-    /** Android may stop this app to save battery. */
+    /** Battery use is set to Restricted, so Android does not start the app by itself. */
     val restricted: Boolean = false,
     /** The phone's maker has a switch of its own that keeps apps from starting. */
     val hasAutostart: Boolean = false,

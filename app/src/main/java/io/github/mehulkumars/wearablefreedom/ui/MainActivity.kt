@@ -89,7 +89,7 @@ class MainActivity : ComponentActivity() {
         allowNotifications = { askForNotifications(byHand = true) },
         openBluetooth = { open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) },
         openAutostart = { if (Autostart.pages().none(::open)) open(appSettings()) },
-        openBattery = { open(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) },
+        openBattery = { open(appSettings()) },
         link = ::link,
         setNoWatch = model::setNoWatch,
         getShizuku = { open(Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app/"))) },

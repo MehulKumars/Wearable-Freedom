@@ -1,11 +1,11 @@
 package io.github.mehulkumars.wearablefreedom.ui
 
 import android.Manifest
+import android.app.ActivityManager
 import android.app.Application
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.os.PowerManager
 import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -121,7 +121,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 afterCall = outcome?.afterCall ?: old.afterCall,
                 failure = if (outcome == null) old.failure else outcome.failure,
                 notifications = mayNotify(),
-                restricted = !app.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(app.packageName) && linked.isEmpty(),
+                restricted = app.getSystemService(ActivityManager::class.java).isBackgroundRestricted,
                 hasAutostart = Autostart.exists,
             )
         }
