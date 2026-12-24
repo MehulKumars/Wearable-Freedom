@@ -14,10 +14,12 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.mehulkumars.wearablefreedom.calls.WatchLink
 import io.github.mehulkumars.wearablefreedom.rules.CallRule
 import io.github.mehulkumars.wearablefreedom.switcher.ShizukuCalls
 import rikka.shizuku.Shizuku
@@ -32,6 +34,9 @@ class MainActivity : ComponentActivity() {
             open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
         }
         askedBefore = true
+        model.refresh()
+    }
+    private val linkPrompt = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
         model.refresh()
     }
     private val askForReminders = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
@@ -58,6 +63,8 @@ class MainActivity : ComponentActivity() {
                     actions = Actions(
                         allowDevices = { askForDevices.launch(Manifest.permission.BLUETOOTH_CONNECT) },
                         openBluetooth = { open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) },
+                        linkWatch = ::linkWatch,
+                        haveNoWatch = model::haveNoWatch,
                         getShizuku = { open(Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app/"))) },
                         openShizuku = {
                             packageManager.getLaunchIntentForPackage(ShizukuCalls.SHIZUKU_PACKAGE)?.let(::open)
@@ -101,12 +108,18 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun setRule(address: String, rule: CallRule) {
-        // Only this rule works while the app is closed, so only this one needs a reminder.
-        if (rule == CallRule.WHEN_FREE && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        // Only this rule moves switches while the app is closed, so only this one needs a reminder.
+        if (rule == CallRule.WHEN_FREE && model.state.value.way == Way.Switches && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             askForReminders.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         model.setRule(address, rule)
     }
+
+    private fun linkWatch(address: String) = WatchLink(this).start(
+        address = address,
+        showPrompt = { linkPrompt.launch(IntentSenderRequest.Builder(it).build()) },
+        failed = model::linkFailed,
+    )
 
     private fun open(intent: Intent) {
         try {

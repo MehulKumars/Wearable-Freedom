@@ -3,6 +3,8 @@ package io.github.mehulkumars.wearablefreedom.auto
 import android.content.Context
 import android.media.AudioManager
 import android.util.Log
+import io.github.mehulkumars.wearablefreedom.calls.CallRouter
+import io.github.mehulkumars.wearablefreedom.calls.WatchLink
 import io.github.mehulkumars.wearablefreedom.devices.PairedDevices
 import io.github.mehulkumars.wearablefreedom.rules.CallRule
 import io.github.mehulkumars.wearablefreedom.rules.DeviceState
@@ -24,14 +26,19 @@ data class Outcome(
     val failure: String? = null,
 )
 
-/** Compares the rules with the real switches and moves the ones that are wrong. */
+/**
+ * For phones without a linked watch: compares the rules with the real calls switches and moves the
+ * ones that are wrong. With a link, [CallRouter] moves the sound during the call, and all that is
+ * left to do here is to turn switches back on that were turned off before.
+ */
 class RuleKeeper(private val context: Context) {
     private val store = RuleStore(context)
     private val devices = PairedDevices(context)
     private val shizuku = ShizukuCalls(context)
 
     suspend fun apply(): Outcome {
-        val rules = store.all()
+        val linked = WatchLink(context).isLinked()
+        val rules = if (linked) emptyMap() else store.all()
         val known = store.knownSwitches()
         val states = devices.list().map { device ->
             DeviceState(
@@ -46,6 +53,8 @@ class RuleKeeper(private val context: Context) {
         if (plan.wanted.isEmpty()) return Outcome(afterCall = afterCall)
 
         if (shizuku.settledState() != ShizukuState.READY) {
+            // Until the owner has decided about the link, moving switches by hand is wasted work.
+            if (!linked && !store.noWatch) return Outcome()
             return Outcome(byHand = plan.changesFrom(known), afterCall = afterCall)
         }
         return try {

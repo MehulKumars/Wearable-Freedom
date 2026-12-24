@@ -24,6 +24,11 @@ class RuleStore(context: Context) {
         positions.forEach { (address, on) -> putBoolean(address, on) }
     }
 
+    /** The owner said there is no watch to link, so the calls switch has to do the work. */
+    var noWatch: Boolean
+        get() = flags.getBoolean("noWatch", false)
+        set(value) = flags.edit { putBoolean("noWatch", value) }
+
     /** So that a stopped Shizuku leads to one reminder, not one for every time earphones connect. */
     var reminded: Boolean
         get() = flags.getBoolean("reminded", false)

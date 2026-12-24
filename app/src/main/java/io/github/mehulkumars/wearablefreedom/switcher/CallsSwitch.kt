@@ -27,8 +27,8 @@ import java.util.concurrent.TimeUnit
 // and scripts/ci-emulator.sh checks on real Android versions that they work there.
 @SuppressLint("MissingPermission", "PrivateApi", "DiscouragedPrivateApi", "BlockedPrivateApi")
 internal class CallsSwitch private constructor(
-    private val adapter: BluetoothAdapter,
-    private val headset: BluetoothProfile,
+    val adapter: BluetoothAdapter,
+    val headset: BluetoothProfile,
 ) : Closeable {
 
     fun isOn(address: String): Boolean = policy(address) != POLICY_FORBIDDEN
