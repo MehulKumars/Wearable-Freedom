@@ -11,7 +11,7 @@ import kotlin.system.exitProcess
 /**
  * Runs as the shell user for scripts/emulator, which has no hands to pair devices with:
  *
- *     pair <address> | connect <address> | disconnect <address>
+ *     pair <address> | connect <address> [seconds] | disconnect <address>
  */
 @SuppressLint("MissingPermission")
 object PairingHelper {
@@ -21,7 +21,7 @@ object PairingHelper {
         Looper.prepareMainLooper()
         CallsSwitch.systemContext()
         thread {
-            val done = runCatching { open().use { it.run(args[0], args[1]) } }
+            val done = runCatching { open().use { it.run(args[0], args[1], args.getOrNull(2)?.toInt() ?: 90) } }
             println(done.fold({ if (it) "ok" else "timed out" }, { "failed: $it" }))
             System.out.flush()
             exitProcess(if (done.getOrDefault(false)) 0 else 1)
@@ -38,7 +38,7 @@ object PairingHelper {
         return CallsSwitch.open()
     }
 
-    private fun CallsSwitch.run(command: String, address: String): Boolean {
+    private fun CallsSwitch.run(command: String, address: String, seconds: Int): Boolean {
         val device = adapter.getRemoteDevice(address)
         val type = BluetoothDevice::class.java
         return when (command) {
@@ -56,7 +56,7 @@ object PairingHelper {
             "connect" -> {
                 // Android refuses until it knows what a freshly paired device can do.
                 val connect = headset.javaClass.getMethod("connect", type)
-                wait(seconds = 90) {
+                wait(seconds) {
                     val state = headset.getConnectionState(device)
                     if (state == BluetoothProfile.STATE_DISCONNECTED) {
                         if (device.uuids.isNullOrEmpty()) device.fetchUuidsWithSdp()

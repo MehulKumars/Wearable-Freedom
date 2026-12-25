@@ -46,7 +46,7 @@ data class CallLine(
 sealed interface CallSound {
     data class OnDevice(val address: String) : CallSound
 
-    /** The phone's own earpiece, or wired earphones when they are plugged in. */
+    /** The phone's own earpiece, or wired earphones when they are plugged in. On a tablet, its speaker. */
     data object OnPhone : CallSound
 
     /** On its way to a Bluetooth device, and Android has not said which one. */
@@ -75,38 +75,124 @@ fun betterPlace(line: CallLine, sound: CallSound, available: Set<String>): CallS
 }
 
 /**
+ * What to do with the sound of a call right now.
+ *
+ * @property move where to send the sound, or null to leave it
+ * @property lookAgainIn milliseconds until it is worth looking again, or null when only a change matters
+ */
+data class CallStep(val move: CallSound? = null, val lookAgainIn: Long? = null)
+
+/**
  * Follows one call and decides when to move its sound.
  *
  * Android and the watch change the sound at a few moments: when the call starts, when somebody
  * answers and when a device comes or goes. Right after such a moment the line applies. At any other
  * time a change comes from the person on the phone, and their choice stands.
+ *
+ * At those moments Android passes the sound back and forth by itself. Asking for a move in the
+ * middle of that can leave the call on no device at all, so this waits until the sound stays put,
+ * asks once, and gives Android time. Android 16 also gets there without any app: it says that a
+ * device has the call while nothing reaches it. In both cases it ignores a request for that device,
+ * because it believes it is done or still at work, and a short stop at the phone frees it.
  */
 class CallFollower {
     private var lineAppliesUntil = Long.MIN_VALUE
-    private var movesLeft = 0
+    private var requests = 0
+    private var asksForDevices = 0
+    private var givenUp = false
     private var devices = emptySet<String>()
+    private var lastSound: CallSound? = null
+    private var changedAt = 0L
+
+    /** The move Android is working on. */
+    private var asked: CallSound? = null
+    private var askedAt = 0L
+
+    /** The app moved the sound and has not seen it play in the right place yet. */
+    private var unfinished = false
 
     /** The call started or was answered. */
     fun moment(now: Long) {
         lineAppliesUntil = now + SETTLING_MS
-        movesLeft = MOVES_PER_MOMENT
+        requests = 0
+        asksForDevices = 0
+        givenUp = false
+        asked = null
+        unfinished = false
+        changedAt = now
     }
 
-    /** Called whenever the sound or the devices change, and again a little after every move. */
-    fun next(now: Long, sound: CallSound, available: Set<String>, line: CallLine): CallSound? {
+    /**
+     * Called whenever the sound or the devices change, and again when the last step asked for it.
+     *
+     * @param heard whether the device that has the sound really plays it, or null when that is unknown
+     */
+    fun next(now: Long, sound: CallSound, available: Set<String>, line: CallLine, heard: Boolean? = null): CallStep {
         if (available != devices) {
             // The first list belongs to the start of the call, which counts as a moment already.
             if (devices.isNotEmpty() || lineAppliesUntil != Long.MIN_VALUE) moment(now)
             devices = available
         }
-        if (now > lineAppliesUntil || movesLeft == 0) return null
-        return betterPlace(line, sound, available)?.also { movesLeft-- }
+        if (sound != lastSound) {
+            lastSound = sound
+            changedAt = now
+        }
+        if (sound == asked) asked = null
+        if (givenUp || requests >= REQUESTS_PER_MOMENT || now > lineAppliesUntil && !unfinished) return CallStep()
+
+        val place = betterPlace(line, sound, available)
+        // Android may believe that a device has the sound while nothing reaches it.
+        val silent = heard == false && sound is CallSound.OnDevice && line.ruleFor(sound.address) != CallRule.LEAVE_ALONE
+        if (place == null && !silent) {
+            asked = null
+            unfinished = false
+            return CallStep(lookAgainIn = SILENCE_MS.takeIf { sound is CallSound.OnDevice })
+        }
+        if (asked != null) waitUntil(askedAt + PATIENCE_MS, now)?.let { return it }
+        val goal = place ?: sound
+        if (goal !is CallSound.OnDevice) return waitUntil(changedAt + QUIET_MS, now) ?: ask(goal, now)
+        // A device that did not get the sound, or got it and stays silent, needs a stop at the phone first.
+        val stop = goal == asked || place == null && asked != CallSound.OnPhone
+        if (stop) {
+            if (place == null) waitUntil(maxOf(changedAt, askedAt) + SILENCE_MS, now)?.let { return it }
+            // Enough. If another device plays the call, it stays there. If nobody hears it, the phone gets it.
+            givenUp = asksForDevices >= ASKS_PER_MOMENT
+            if (givenUp && sound is CallSound.OnDevice && !silent) return CallStep()
+            return ask(CallSound.OnPhone, now)
+        }
+        if (asksForDevices >= ASKS_PER_MOMENT) return CallStep()
+        return waitUntil(changedAt + QUIET_MS, now) ?: ask(goal, now)
+    }
+
+    private fun waitUntil(time: Long, now: Long) = CallStep(lookAgainIn = time - now).takeIf { now < time }
+
+    private fun ask(place: CallSound, now: Long): CallStep {
+        requests++
+        if (place is CallSound.OnDevice) asksForDevices++
+        asked = place
+        askedAt = now
+        unfinished = true
+        return CallStep(place, if (place is CallSound.OnDevice) SILENCE_MS else PATIENCE_MS)
     }
 
     companion object {
         /** A watch that answers takes the sound a moment later, so keep looking for a while. */
         const val SETTLING_MS = 4_000L
-        const val MOVES_PER_MOMENT = 5
+
+        /** How long the sound has to stay put before the app touches it. */
+        const val QUIET_MS = 400L
+
+        /** How long nobody may hear a call that a device is said to play. */
+        const val SILENCE_MS = 2_000L
+
+        /** How long a real headset may take to take over a call. */
+        const val PATIENCE_MS = 2_500L
+
+        /** After asking this often for a device, the call stays where it can be heard. */
+        const val ASKS_PER_MOMENT = 2
+
+        /** Stop, ask, stop, ask, stop. */
+        const val REQUESTS_PER_MOMENT = 5
     }
 }
 

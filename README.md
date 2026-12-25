@@ -10,7 +10,7 @@ Use your watch, earphones and car on your terms. You choose who gets your calls 
 | --- | --- | --- |
 | ![The main screen: calls go to the earphones, the watch is next](docs/pictures/devices.jpg) | ![The list of rules](docs/pictures/rules.jpg) | ![A rule: when the earphones connect, only at night, set the volume and play music](docs/pictures/rule.jpg) |
 
-**Status: early test build.** It passes its tests on Android emulators with a pretend watch and earphones. It has not been tried with real ones yet, so please report what happens on yours.
+**Status: early test build.** It passes its tests on Android emulators with a pretend watch and earphones, except that calls on Android 16 [sometimes go wrong](#how-well-it-works). It has not been tried with real ones yet, so please report what happens on yours.
 
 ## What it does
 
@@ -92,16 +92,17 @@ In Settings, tap **Put everything back**. It removes the links and turns on any 
 
 All of this was measured on Android emulators, not on real phones.
 
-With a pretend watch and earphones on Android 14, both connected, the watch last:
+With a pretend watch and earphones, both connected, the watch last:
 
-| | Without the app | With the app |
+| Android 14 and 15 | Without the app | With the app |
 | --- | --- | --- |
-| Answered on the phone | Watch | Earphones |
-| Answered on the watch | Not measured | Earphones |
-| Earphones leave during a call and come back | Not measured | Watch, then earphones |
-| Watch set to never, no earphones | Not measured | Phone |
+| Answered on the phone or on the watch | Watch, 16 of 16 calls | Earphones, 50 of 50 |
+| Earphones leave during a call and come back | Not measured | Watch, then earphones, 25 of 25 |
+| Watch set to never, no earphones | Not measured | Phone, 5 of 5 |
 
-The sound can be on the watch for up to half a second before it moves to the earphones, and for about 1.5 seconds before it moves to the phone. In the same test, a rule for the moment the earphones connect was done 0.1 seconds later, with the app in the background. `scripts/emulator/two-headsets.sh` runs this test.
+The sound is on the watch for about a second before it moves to the earphones. `scripts/emulator/two-headsets.sh` runs this test.
+
+**Android 16 is not reliable yet.** On its emulator, Android itself passes a new call back and forth between two headsets, and sometimes nobody gets it. That went wrong in 4 of 26 calls without the app, and in 12 of 67 with it. When nobody hears a call, the app asks again and in the end sends it to the phone. Whether real phones with Android 16 do this is not known. If yours does, please open an issue.
 
 | Checked on every version | 12 | 12L | 13 | 14 | 15 | 16 | 17 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
