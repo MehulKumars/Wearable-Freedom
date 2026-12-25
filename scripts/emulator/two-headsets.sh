@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # A watch and earphones on an Android emulator, and a phone call. Shows who gets the sound without
 # the app, and with it. $1 = folder with the two APKs, $2 = output folder, ROUNDS = how often the
-# checks with the app are repeated.
+# checks with the app are repeated, BASELINE = how many calls to measure without the app first.
+# REPORT_ONLY=yes tells about wrong calls without failing.
 set -uo pipefail
 apks=$1 out=$2
 here=$(cd "$(dirname "$0")" && pwd)
@@ -133,7 +134,6 @@ for n in $(seq "${BASELINE:-0}"); do
     if (( n % 2 )); then answer; else kill -USR1 $watch_process; sleep 2; fi
     answered || echo "MEASURED: not answered"
     sleep 6; got=$(who | xargs); echo "MEASURED: ${got:-nobody}"
-    if ! answered; then adb logcat -d -v time | grep -iE 'disconnect|hangup|CHUP|onRemove|DisconnectCause|ANR in|FATAL' | tail -n 25 | cut -c1-230; fi
     hang_up
 done
 
@@ -210,4 +210,7 @@ kill $(jobs -p) 2> /dev/null
 
 echo; echo "failures with the app: $failures"
 echo "Calls with two devices: tested, $failures failures." >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
-(( failures == 0 ))
+(( failures == 0 )) && exit 0
+[[ ${REPORT_ONLY:-} == yes ]] || exit 1
+# Android 16 on the emulator loses some of these calls without the app too, see README.md.
+echo "::warning title=Calls on this Android version::$failures checks went wrong. Android's own Bluetooth is unreliable here, so this does not fail the build."

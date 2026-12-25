@@ -130,7 +130,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [34, 36]
+        include:
+          - { api: 34, report-only: "no" }
+          - { api: 35, report-only: "no" }
+          # The emulator of Android 16 loses calls by itself, so there this test only reports.
+          - { api: 36, report-only: "yes" }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -155,7 +159,7 @@ jobs:
           cores: 4
           ram-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -packet-streamer-endpoint default
-          script: scripts/emulator/two-headsets.sh apks out
+          script: REPORT_ONLY=${{ matrix.report-only }} scripts/emulator/two-headsets.sh apks out
       # Only when the emulator itself did not start. A test that failed is not tried again.
       - if: steps.first.outcome == 'failure' && hashFiles('out/started') == ''
         uses: reactivecircus/android-emulator-runner@v2

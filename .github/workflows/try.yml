@@ -1,58 +1,155 @@
-# A trial of the headset test on its own branch. It never fails, so it sends nobody an email; read the log.
 name: Try
+
 on:
   push:
     branches: [steady-calls]
+
 permissions:
   contents: read
+
 concurrency:
-  group: try
+  group: try-${{ github.ref }}
   cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
     continue-on-error: true
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
-        with: { distribution: temurin, java-version: 21 }
+        with:
+          distribution: temurin
+          java-version: 21
       - uses: gradle/actions/setup-gradle@v5
-      - run: ./gradlew testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest
-      - run: mkdir apks && cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk apks/
+      - name: Test, check and build
+        shell: bash # With pipefail, so that a failed build is not hidden by tee.
+        run: |
+          # The library server sometimes refuses GitHub's machines for a while. Only that is tried again.
+          for pause in 60 180 stop; do
+            if ./gradlew testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assemblePreview 2>&1 | tee build.log; then exit 0; fi
+            if [[ $pause == stop ]] || ! grep -qE 'status code (429|50[0-9])|Read timed out' build.log; then exit 1; fi
+            sleep "$pause"
+          done
+      - name: Check that the app asks only for what the README lists
+        run: |
+          aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -n 1)
+          "$aapt2" dump permissions app/build/outputs/apk/preview/app-preview.apk |
+            sed -n "s/^uses-permission: name='\(.*\)'.*/\1/p" | sort > asked.txt
+          cat asked.txt
+          diff -u scripts/permissions.txt asked.txt
+      - run: |
+          mkdir apks
+          cp app/build/outputs/apk/debug/app-debug.apk apks/
+          cp app/build/outputs/apk/preview/app-preview.apk apks/
+          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk apks/
       - uses: actions/upload-artifact@v7
-        with: { name: apks, path: apks, retention-days: 1 }
-  headsets:
+        with:
+          name: wearable-freedom-test-build
+          path: apks/app-preview.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: apks
+          path: apks
+          retention-days: 3
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pictures
+          path: app/build/pictures
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reports
+          path: app/build/reports
+
+  emulator:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 40
     continue-on-error: true
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { api: 36, copy: a, rounds: 3, baseline: 10 }
-          - { api: 36, copy: b, rounds: 3, baseline: 10 }
-          - { api: 36, copy: c, rounds: 3, baseline: 10 }
-          - { api: 37.0, copy: a, rounds: 3, baseline: 4 }
-          - { api: 35, copy: a, rounds: 6, baseline: 4 }
-          - { api: 35, copy: b, rounds: 6, baseline: 4 }
-          - { api: 34, copy: a, rounds: 6, baseline: 4 }
-          - { api: 34, copy: b, rounds: 6, baseline: 4 }
-          - { api: 34, copy: dead, rounds: 1, baseline: 0 }
+        api: ["31", "32", "33", "34", "35", "36", "37.0"]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
-        with: { name: apks, path: apks }
-      - run: pip install --quiet "bumble[android]==0.0.236"
-      - run: |
+        with:
+          name: apks
+          path: apks
+      - name: Get Shizuku
+        if: matrix.api >= 33
+        run: |
+          for pause in 10 60 stop; do
+            gh release download v13.6.0 --repo RikkaApps/Shizuku --pattern '*.apk' --dir shizuku --clobber && break
+            [[ $pause == stop ]] && exit 1
+            sleep "$pause"
+          done
+          ls shizuku
+          mv shizuku/*.apk apks/shizuku.apk
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Let the emulator use the processor directly
+        run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - id: first
         continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
-        with: &emulator
+        with: &emulator1
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: scripts/ci-emulator.sh apks out
+      # Only when the emulator itself did not start. A test that failed is not tried again.
+      - if: steps.first.outcome == 'failure' && hashFiles('out/started') == ''
+        uses: reactivecircus/android-emulator-runner@v2
+        with: *emulator1
+      - name: Report a failed test
+        if: steps.first.outcome == 'failure' && hashFiles('out/started') != ''
+        run: |
+          echo "::error::A test failed. The step before this one shows which."
+          exit 1
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: emulator-${{ matrix.api }}
+          path: out
+
+  headsets:
+    needs: build
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 34, report-only: "no" }
+          - { api: 35, report-only: "no" }
+          # The emulator of Android 16 loses calls by itself, so there this test only reports.
+          - { api: 36, report-only: "yes" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: apks
+          path: apks
+      - run: pip install --quiet "bumble[android]==0.0.236"
+      - name: Let the emulator use the processor directly
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - id: first
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with: &emulator2
           api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
@@ -61,10 +158,18 @@ jobs:
           cores: 4
           ram-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -packet-streamer-endpoint default
-          # The "dead" copy pretends once that its emulator never came up.
-          script: if [ "${{ matrix.copy }}" = dead ] && [ ! -e died ]; then touch died; exit 1; fi; ROUNDS=${{ matrix.rounds }} BASELINE=${{ matrix.baseline }} scripts/emulator/two-headsets.sh apks out
+          script: REPORT_ONLY=${{ matrix.report-only }} scripts/emulator/two-headsets.sh apks out
+      # Only when the emulator itself did not start. A test that failed is not tried again.
       - if: steps.first.outcome == 'failure' && hashFiles('out/started') == ''
         uses: reactivecircus/android-emulator-runner@v2
-        with: *emulator
-      - if: steps.first.outcome == 'failure' && hashFiles('out/started') != ''
-        run: echo "::error::A test failed. The step before this one shows which."; exit 1
+        with: *emulator2
+      - name: Report a failed test
+        if: steps.first.outcome == 'failure' && hashFiles('out/started') != ''
+        run: |
+          echo "::error::A test failed. The step before this one shows which."
+          exit 1
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: headsets-${{ matrix.api }}
+          path: out
