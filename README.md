@@ -102,7 +102,7 @@ With a pretend watch and earphones, both connected, the watch last:
 
 The sound is on the watch for about a second before it moves to the earphones. `scripts/emulator/two-headsets.sh` runs this test.
 
-**Android 16 is not reliable yet.** On its emulator, Android itself passes a new call back and forth between two headsets, and sometimes nobody gets it. Without the app that went wrong in 4 of 26 calls, and with the app in 7 of 18, so moving a call may add to it. When nobody hears a call, the app asks again and in the end sends it to the phone. Whether real phones with Android 16 do this is not known. If yours does, please open an issue.
+**Android 16 is not reliable yet.** On its emulator, Android itself passes a new call back and forth between two headsets, and sometimes nobody gets it. That went wrong in 4 of 26 calls without the app, and in 11 of 63 with it. When nobody hears a call, the app asks again and in the end sends it to the phone. Whether real phones with Android 16 do this is not known. If yours does, please open an issue.
 
 | Checked on every version | 12 | 12L | 13 | 14 | 15 | 16 | 17 |
 | --- | --- | --- | --- | --- | --- | --- | --- |

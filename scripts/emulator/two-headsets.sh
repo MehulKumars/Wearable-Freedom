@@ -16,7 +16,6 @@ failures=0
 say() { echo; echo "== $*"; }
 fail() {
     echo "FAILED: $*"; failures=$((failures + 1))
-    answered || adb logcat -d -v time | grep -iE 'DisconnectCause|hangup|CHUP|SET_DISC|ANR in|FATAL' | tail -n 25 | cut -c1-230
     echo "-- what the app and Android did"
     adb logcat -d -v time -s CallRouter Telecom | grep -E 'CallRouter|AudioRoute|BluetoothRoute|BluetoothState|BluetoothDevice' | tail -n 90 | cut -c1-260
     for d in watch earphones; do echo "-- $d"; tail -n 6 "$out/$d.log"; done
@@ -43,13 +42,22 @@ expect() {
 }
 ring() { adb logcat -d >> "$out/logcat.txt"; adb logcat -c; adb emu gsm call $number > /dev/null; sleep 4; }
 answered() { adb shell dumpsys telephony.registry | grep -q 'mCallState=2'; }
-answer() {
+# Rings and answers, on the phone or on the watch. The simulator sometimes drops a call before it is
+# answered, which says nothing about the app, so then it rings again.
+answer_on() {
     for _ in 1 2 3 4; do
-        date +'%s.%3N answering on the phone' >> "$out/watch.log"
-        adb shell input keyevent KEYCODE_CALL; sleep 2
-        answered && return
+        ring
+        if [[ $1 == watch ]]; then
+            kill -USR1 $watch_process
+        else
+            date +'%s.%3N answering on the phone' >> "$out/watch.log"
+            adb shell input keyevent KEYCODE_CALL
+        fi
+        sleep 2; answered && return
+        echo "the simulator dropped the call"
+        hang_up
     done
-    fail "the call was not answered"
+    fail "no call could be answered on the $1"
 }
 hang_up() { adb emu gsm cancel $number > /dev/null; sleep 4; }
 tap() {
@@ -111,7 +119,7 @@ healthy=no
 for try in 1 2 3 4; do
     say "Without the app: the watch connected last (try $try)"
     if connect_both; then
-        ring; answer; sleep 6; who_without=$(who | xargs)
+        answer_on phone; sleep 6; who_without=$(who | xargs)
         echo "sound is on: ${who_without:-the phone}"
         hang_up
         [[ $who_without == watch ]] && { healthy=yes; break; }
@@ -130,13 +138,12 @@ fi
 
 for n in $(seq "${BASELINE:-0}"); do
     say "Without the app, measured ($n)"
-    ring
-    if (( n % 2 )); then answer; else kill -USR1 $watch_process; sleep 2; fi
-    answered || echo "MEASURED: not answered"
+    if (( n % 2 )); then answer_on phone; else answer_on watch; fi
     sleep 6; got=$(who | xargs); echo "MEASURED: ${got:-nobody}"
     hang_up
 done
 
+failures=0 # From here on it is about the app.
 say "Link the watch, by tapping through Android's own prompt"
 adb shell pm grant "$package" android.permission.BLUETOOTH_CONNECT
 adb shell am start -W -n "$package/$name.ui.MainActivity" > /dev/null; sleep 8
@@ -171,15 +178,15 @@ rule IN_LINE
 
 for round in $(seq "${ROUNDS:-1}"); do
     say "With the app: answered on the phone ($round)"
-    ring; answer; expect earphones "answering on the phone"
+    answer_on phone; expect earphones "answering on the phone"
     hang_up
 
     say "With the app: answered on the watch ($round)"
-    ring; kill -USR1 $watch_process; sleep 2; answered || fail "the call was not answered"; expect earphones "answering on the watch"
+    answer_on watch; expect earphones "answering on the watch"
     hang_up
 
     say "With the app: earphones leave during a call, then come back ($round)"
-    ring; answer
+    answer_on phone
     echo "disconnect: $(helper disconnect $earphones)"; expect watch "the watch steps in"
     echo "connect: $(helper connect $earphones)"; expect earphones "earphones that come back get the call"
     hang_up
@@ -190,7 +197,7 @@ done
 say "With the app: a watch that never takes calls, and no earphones"
 rule NEVER
 echo "disconnect: $(helper disconnect $earphones)"
-ring; answer; expect "" "the phone keeps the call"
+answer_on phone; expect "" "the phone keeps the call"
 hang_up
 
 say "With the app: a rule for the moment the earphones connect, while the app is in the background"
