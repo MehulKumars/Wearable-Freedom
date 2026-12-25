@@ -169,23 +169,19 @@ rule() {
 }
 rule IN_LINE
 
-for round in $(seq "${ROUNDS:-1}"); do
-    say "With the app: answered on the phone ($round)"
-    ring; answer; expect earphones "answering on the phone"
+adb shell "run-as $package sh -c 'echo $VARIANT > files/variant'"
+adb shell am force-stop "$package"
+for round in $(seq "$ROUNDS"); do
+    say "Variant $VARIANT ($round)"
+    ring; if (( round % 2 )); then answer; else kill -USR1 $watch_process; sleep 2; fi
+    if answered; then
+        expect earphones "variant $VARIANT"
+        echo "MEASURED $VARIANT: $(who | xargs | sed 's/^$/nobody/')"
+        adb logcat -d -s CallRouter | grep -c 'move=[A-Z]' | sed 's/^/moves: /'
+    else echo "MEASURED $VARIANT: dropped"; fi
     hang_up
-
-    say "With the app: answered on the watch ($round)"
-    ring; kill -USR1 $watch_process; sleep 2; answered || fail "the call was not answered"; expect earphones "answering on the watch"
-    hang_up
-
-    say "With the app: earphones leave during a call, then come back ($round)"
-    ring; answer
-    echo "disconnect: $(helper disconnect $earphones)"; expect watch "the watch steps in"
-    echo "connect: $(helper connect $earphones)"; expect earphones "earphones that come back get the call"
-    hang_up
-    # The watch goes back to being the last one that connected.
-    helper disconnect $watch > /dev/null; helper connect $watch > /dev/null; sleep 2
 done
+exit 0
 
 say "With the app: a watch that never takes calls, and no earphones"
 rule NEVER

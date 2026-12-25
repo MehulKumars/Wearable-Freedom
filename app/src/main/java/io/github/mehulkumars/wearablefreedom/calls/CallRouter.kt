@@ -40,6 +40,7 @@ class CallRouter : InCallService() {
     private val bluetooth get() = getSystemService(BluetoothManager::class.java)?.adapter
     private val handler = Handler(Looper.getMainLooper())
     private val lookAgain = Runnable { follow() }
+    private val variant by lazy { runCatching { java.io.File(filesDir, "variant").readText().trim() }.getOrDefault("") }
     private var follower: CallFollower? = null
     private var line = CallLine()
     private var devicesBefore: Set<String>? = null
@@ -140,13 +141,22 @@ class CallRouter : InCallService() {
             else -> CallSound.Elsewhere
         }
         app.call.value = sound
+        if ('r' in variant && !talking) return
+        follower.quiet = if ('q' in variant) 1_500 else CallFollower.QUIET_MS
         val heard = now.activeBluetoothDevice.takeIf { sound is CallSound.OnDevice }?.let(::hears)
         val step = follower.next(SystemClock.elapsedRealtime(), sound, addresses, line, heard)
-        if (BuildConfig.DEBUG) Log.d(TAG, "sound=$sound heard=$heard devices=${devices.size} $step")
+        if (BuildConfig.DEBUG) Log.d(TAG, "[$variant] sound=$sound heard=$heard devices=${devices.size} $step")
         handler.removeCallbacks(lookAgain)
         step.lookAgainIn?.let { handler.postDelayed(lookAgain, it) }
         when (val place = step.move) {
-            is CallSound.OnDevice -> devices.find { it.address == place.address }?.let(::requestBluetoothAudio)
+            is CallSound.OnDevice -> devices.find { it.address == place.address }?.let {
+                if ('p' in variant && sound is CallSound.OnDevice) {
+                    setAudioRoute(QUIET_ROUTES)
+                    handler.postDelayed({ requestBluetoothAudio(it) }, 700)
+                } else {
+                    requestBluetoothAudio(it)
+                }
+            }
             CallSound.OnPhone -> setAudioRoute(QUIET_ROUTES)
             else -> return
         }

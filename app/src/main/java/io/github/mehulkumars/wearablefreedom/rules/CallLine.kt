@@ -97,6 +97,7 @@ data class CallStep(val move: CallSound? = null, val lookAgainIn: Long? = null)
  */
 class CallFollower {
     private var lineAppliesUntil = Long.MIN_VALUE
+    var quiet = QUIET_MS
     private var requests = 0
     private var asksForDevices = 0
     private var givenUp = false
@@ -150,7 +151,7 @@ class CallFollower {
         }
         if (asked != null) waitUntil(askedAt + PATIENCE_MS, now)?.let { return it }
         val goal = place ?: sound
-        if (goal !is CallSound.OnDevice) return waitUntil(changedAt + QUIET_MS, now) ?: ask(goal, now)
+        if (goal !is CallSound.OnDevice) return waitUntil(changedAt + quiet, now) ?: ask(goal, now)
         // A device that did not get the sound, or got it and stays silent, needs a stop at the phone first.
         val stop = goal == asked || place == null && asked != CallSound.OnPhone
         if (stop) {
@@ -161,7 +162,7 @@ class CallFollower {
             return ask(CallSound.OnPhone, now)
         }
         if (asksForDevices >= ASKS_PER_MOMENT) return CallStep()
-        return waitUntil(changedAt + QUIET_MS, now) ?: ask(goal, now)
+        return waitUntil(changedAt + quiet, now) ?: ask(goal, now)
     }
 
     private fun waitUntil(time: Long, now: Long) = CallStep(lookAgainIn = time - now).takeIf { now < time }
