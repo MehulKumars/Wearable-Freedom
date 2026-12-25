@@ -46,7 +46,7 @@ data class CallLine(
 sealed interface CallSound {
     data class OnDevice(val address: String) : CallSound
 
-    /** The phone's own earpiece, or wired earphones when they are plugged in. */
+    /** The phone's own earpiece, or wired earphones when they are plugged in. On a tablet, its speaker. */
     data object OnPhone : CallSound
 
     /** On its way to a Bluetooth device, and Android has not said which one. */
@@ -91,8 +91,9 @@ data class CallStep(val move: CallSound? = null, val lookAgainIn: Long? = null)
  *
  * At those moments Android passes the sound back and forth by itself. Asking for a move in the
  * middle of that can leave the call on no device at all, so this waits until the sound stays put,
- * asks once, and gives Android time. While Android works on a move it ignores the same request, so
- * a move that got stuck is freed by a short stop at the phone.
+ * asks once, and gives Android time. Android 16 also gets there without any app: it says that a
+ * device has the call while nothing reaches it. In both cases it ignores a request for that device,
+ * because it believes it is done or still at work, and a short stop at the phone frees it.
  */
 class CallFollower {
     private var lineAppliesUntil = Long.MIN_VALUE
@@ -139,10 +140,14 @@ class CallFollower {
         if (place == null) {
             // Android may believe that a device has the sound while nothing reaches it.
             val silent = heard == false && sound is CallSound.OnDevice && line.ruleFor(sound.address) == CallRule.IN_LINE
-            if (silent) return waitUntil(maxOf(changedAt, askedAt) + PATIENCE_MS, now) ?: ask(CallSound.OnPhone, now)
+            if (silent) {
+                val stopped = asked == CallSound.OnPhone
+                return waitUntil(if (stopped) askedAt + PATIENCE_MS else maxOf(changedAt, askedAt) + SILENCE_MS, now)
+                    ?: ask(if (stopped) sound else CallSound.OnPhone, now)
+            }
             asked = null
             unfinished = false
-            return CallStep(lookAgainIn = PATIENCE_MS.takeIf { sound is CallSound.OnDevice })
+            return CallStep(lookAgainIn = SILENCE_MS.takeIf { sound is CallSound.OnDevice })
         }
         if (asked != null) waitUntil(askedAt + PATIENCE_MS, now)?.let { return it }
         // The last move goes to the right place, not to a stop on the way.
@@ -157,7 +162,7 @@ class CallFollower {
         asked = place
         askedAt = now
         unfinished = true
-        return CallStep(place, PATIENCE_MS)
+        return CallStep(place, if (place is CallSound.OnDevice) SILENCE_MS else PATIENCE_MS)
     }
 
     companion object {
@@ -166,6 +171,9 @@ class CallFollower {
 
         /** How long the sound has to stay put before the app touches it. */
         const val QUIET_MS = 400L
+
+        /** How long nobody may hear a call that a device is said to play. */
+        const val SILENCE_MS = 2_000L
 
         /** How long a real headset may take to take over a call. */
         const val PATIENCE_MS = 2_500L

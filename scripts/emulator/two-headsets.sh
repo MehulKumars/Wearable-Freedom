@@ -27,10 +27,16 @@ helper() {
 }
 sound() { grep -o 'sound o[nf]*' "$out/$1.log" | tail -n 1 | cut -d' ' -f2; }
 who() { for d in watch earphones; do [[ $(sound $d) == on ]] && echo -n "$d "; done; echo; }
+# Waits until the sound is where it should be and stays there for two seconds.
 expect() {
-    local got; got=$(who | xargs)
-    echo "sound is on: ${got:-the phone}   (wanted: ${1:-the phone})"
-    [[ $got == "$1" ]] || fail "$2"
+    local start=$SECONDS steady=0 got
+    while (( SECONDS - start < 14 && steady < 4 )); do
+        got=$(who | xargs)
+        [[ $got == "$1" ]] && steady=$((steady + 1)) || steady=0
+        sleep 0.5
+    done
+    echo "sound is on: ${got:-the phone}   (wanted: ${1:-the phone}, right after about $((SECONDS - start - 2)) seconds)"
+    (( steady >= 4 )) || fail "$2"
 }
 ring() { adb logcat -d >> "$out/logcat.txt"; adb logcat -c; adb emu gsm call $number > /dev/null; sleep 4; }
 answered() { adb shell dumpsys telephony.registry | grep -q 'mCallState=2'; }
@@ -38,10 +44,9 @@ answer() {
     for _ in 1 2 3 4; do
         date +'%s.%3N answering on the phone' >> "$out/watch.log"
         adb shell input keyevent KEYCODE_CALL; sleep 2
-        answered && break
+        answered && return
     done
-    sleep 6
-    answered || fail "the call was not answered"
+    fail "the call was not answered"
 }
 hang_up() { adb emu gsm cancel $number > /dev/null; sleep 4; }
 tap() {
@@ -79,10 +84,10 @@ restart_bluetooth() {
     adb shell svc bluetooth disable > /dev/null; sleep 5
     adb shell svc bluetooth enable > /dev/null; sleep 5
 }
-echo "pair watch: $(helper pair "$watch")"
-# Android stays busy with a freshly paired device; a restart of Bluetooth clears that.
-restart_bluetooth
-echo "pair earphones: $(helper pair "$earphones")"
+# Android stays busy with a freshly paired device, and then neither pairs nor connects the next one.
+# A restart of Bluetooth clears that.
+echo "pair watch: $(helper pair "$watch")"; restart_bluetooth
+echo "pair earphones: $(helper pair "$earphones")"; restart_bluetooth
 
 # Connects both, the watch last. The watch has to be the last one, so both are taken off first.
 connect_both() {
@@ -103,7 +108,7 @@ healthy=no
 for try in 1 2 3 4; do
     say "Without the app: the watch connected last (try $try)"
     if connect_both; then
-        ring; answer; who_without=$(who | xargs)
+        ring; answer; sleep 6; who_without=$(who | xargs)
         echo "sound is on: ${who_without:-the phone}"
         hang_up
         [[ $who_without == watch ]] && { healthy=yes; break; }
@@ -158,13 +163,13 @@ for round in $(seq "${ROUNDS:-1}"); do
     hang_up
 
     say "With the app: answered on the watch ($round)"
-    ring; kill -USR1 $watch_process; sleep 8; answered || fail "the call was not answered"; expect earphones "answering on the watch"
+    ring; kill -USR1 $watch_process; sleep 2; answered || fail "the call was not answered"; expect earphones "answering on the watch"
     hang_up
 
     say "With the app: earphones leave during a call, then come back ($round)"
     ring; answer
-    echo "disconnect: $(helper disconnect $earphones)"; sleep 6; expect watch "the watch steps in"
-    echo "connect: $(helper connect $earphones)"; sleep 6; expect earphones "earphones that come back get the call"
+    echo "disconnect: $(helper disconnect $earphones)"; expect watch "the watch steps in"
+    echo "connect: $(helper connect $earphones)"; expect earphones "earphones that come back get the call"
     hang_up
     # The watch goes back to being the last one that connected.
     helper disconnect $watch > /dev/null; helper connect $watch > /dev/null; sleep 2

@@ -135,6 +135,8 @@ class CallRouter : InCallService() {
                 ?: if (talking) CallSound.Unsettled else CallSound.Elsewhere
 
             CallAudioState.ROUTE_EARPIECE, CallAudioState.ROUTE_WIRED_HEADSET -> CallSound.OnPhone
+            // A tablet has nothing but its speaker, so there it is nobody's choice.
+            CallAudioState.ROUTE_SPEAKER -> if (now.supportedRouteMask and QUIET_ROUTES == 0) CallSound.OnPhone else CallSound.Elsewhere
             else -> CallSound.Elsewhere
         }
         app.call.value = sound
@@ -145,7 +147,7 @@ class CallRouter : InCallService() {
         step.lookAgainIn?.let { handler.postDelayed(lookAgain, it) }
         when (val place = step.move) {
             is CallSound.OnDevice -> devices.find { it.address == place.address }?.let(::requestBluetoothAudio)
-            CallSound.OnPhone -> setAudioRoute(CallAudioState.ROUTE_WIRED_OR_EARPIECE)
+            CallSound.OnPhone -> setAudioRoute(QUIET_ROUTES)
             else -> return
         }
         movedTo = step.move
@@ -165,5 +167,6 @@ class CallRouter : InCallService() {
 
     private companion object {
         const val TAG = "CallRouter"
+        const val QUIET_ROUTES = CallAudioState.ROUTE_WIRED_OR_EARPIECE
     }
 }

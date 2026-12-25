@@ -168,6 +168,17 @@ class CallLineTest {
     }
 
     @Test
+    fun aSilentDeviceIsAskedAgainEvenWhenTheStopAtThePhoneGetsStuck() {
+        val phone = Phone(on(earphones), stuck = { it == CallSound.OnPhone })
+        phone.heard = false
+        phone.until(5_000)
+        phone.heard = true
+        phone.until(60_000)
+        assertEquals(on(earphones), phone.sound)
+        assertEquals(listOf(CallSound.OnPhone, on(earphones)), phone.requests.map { it.second })
+    }
+
+    @Test
     fun aDeviceThatPlaysTheCallIsLeftAlone() {
         val phone = Phone(on(earphones))
         phone.heard = true
