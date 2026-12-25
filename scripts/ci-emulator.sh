@@ -5,6 +5,7 @@ apks=$1 out=$2
 package=io.github.mehulkumars.wearablefreedom.debug
 device=00:11:22:33:44:55
 mkdir -p "$out"
+touch "$out/started" # The workflow starts the emulator again when this is missing.
 api=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
 trap 'adb logcat -d > "$out/logcat.txt" 2>/dev/null || true' EXIT
 

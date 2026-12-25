@@ -54,6 +54,7 @@ class CallLineTest {
         val requests = mutableListOf<Pair<Long, CallSound>>()
         var available = both
         var heard: Boolean? = null
+        var line = this@CallLineTest.line
         var now = 0L
         private var lookAt: Long? = 0
         private var arrival: Pair<Long, CallSound>? = null
@@ -192,15 +193,35 @@ class CallLineTest {
         phone.heard = false
         phone.until(120_000)
         assertEquals(CallSound.OnPhone, phone.sound)
-        assertEquals(CallFollower.MOVES_PER_MOMENT, phone.requests.size)
+        assertEquals(CallFollower.REQUESTS_PER_MOMENT, phone.requests.size)
+    }
+
+    @Test
+    fun aCallThatNobodyHearsEndsOnThePhoneWhenTheEarphonesCannotBeReached() {
+        val phone = Phone(on(watch), stuck = { it == on(earphones) })
+        phone.heard = false
+        phone.until(120_000)
+        assertEquals(CallSound.OnPhone, phone.sound)
+        assertEquals(CallSound.OnPhone, phone.requests.last().second)
+    }
+
+    @Test
+    fun aWatchThatNeverTakesCallsHandsThemToThePhoneOnce() {
+        val phone = Phone(on(watch))
+        phone.available = setOf(watch)
+        phone.line = quietWatch
+        phone.until(60_000)
+        assertEquals(CallSound.OnPhone, phone.sound)
+        assertEquals(1, phone.requests.size)
     }
 
     @Test
     fun aStubbornDeviceIsNotFoughtForever() {
         val phone = Phone(on(watch), stuck = { true })
+        phone.heard = true
         phone.until(120_000)
-        assertEquals(CallFollower.MOVES_PER_MOMENT, phone.requests.size)
-        assertEquals(on(earphones), phone.requests.last().second)
+        // It plays on the watch, so it stays there.
+        assertEquals(listOf(on(earphones), CallSound.OnPhone, on(earphones)), phone.requests.map { it.second })
     }
 
     @Test

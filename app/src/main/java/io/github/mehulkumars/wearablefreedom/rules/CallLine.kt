@@ -97,7 +97,9 @@ data class CallStep(val move: CallSound? = null, val lookAgainIn: Long? = null)
  */
 class CallFollower {
     private var lineAppliesUntil = Long.MIN_VALUE
-    private var movesLeft = 0
+    private var requests = 0
+    private var asksForDevices = 0
+    private var givenUp = false
     private var devices = emptySet<String>()
     private var lastSound: CallSound? = null
     private var changedAt = 0L
@@ -112,7 +114,9 @@ class CallFollower {
     /** The call started or was answered. */
     fun moment(now: Long) {
         lineAppliesUntil = now + SETTLING_MS
-        movesLeft = MOVES_PER_MOMENT
+        requests = 0
+        asksForDevices = 0
+        givenUp = false
         asked = null
         unfinished = false
         changedAt = now
@@ -134,31 +138,37 @@ class CallFollower {
             changedAt = now
         }
         if (sound == asked) asked = null
-        if (movesLeft == 0 || now > lineAppliesUntil && !unfinished) return CallStep()
+        if (givenUp || requests >= REQUESTS_PER_MOMENT || now > lineAppliesUntil && !unfinished) return CallStep()
 
         val place = betterPlace(line, sound, available)
-        if (place == null) {
-            // Android may believe that a device has the sound while nothing reaches it.
-            val silent = heard == false && sound is CallSound.OnDevice && line.ruleFor(sound.address) == CallRule.IN_LINE
-            if (silent) {
-                val stopped = asked == CallSound.OnPhone
-                return waitUntil(if (stopped) askedAt + PATIENCE_MS else maxOf(changedAt, askedAt) + SILENCE_MS, now)
-                    ?: ask(if (stopped) sound else CallSound.OnPhone, now)
-            }
+        // Android may believe that a device has the sound while nothing reaches it.
+        val silent = heard == false && sound is CallSound.OnDevice && line.ruleFor(sound.address) != CallRule.LEAVE_ALONE
+        if (place == null && !silent) {
             asked = null
             unfinished = false
             return CallStep(lookAgainIn = SILENCE_MS.takeIf { sound is CallSound.OnDevice })
         }
         if (asked != null) waitUntil(askedAt + PATIENCE_MS, now)?.let { return it }
-        // The last move goes to the right place, not to a stop on the way.
-        if (place == asked && place is CallSound.OnDevice && movesLeft > 1) return ask(CallSound.OnPhone, now)
-        return waitUntil(changedAt + QUIET_MS, now) ?: ask(place, now)
+        val goal = place ?: sound
+        if (goal !is CallSound.OnDevice) return waitUntil(changedAt + QUIET_MS, now) ?: ask(goal, now)
+        // A device that did not get the sound, or got it and stays silent, needs a stop at the phone first.
+        val stop = goal == asked || place == null && asked != CallSound.OnPhone
+        if (stop) {
+            if (place == null) waitUntil(maxOf(changedAt, askedAt) + SILENCE_MS, now)?.let { return it }
+            // Enough. A call on the phone is better than one that nobody hears.
+            givenUp = asksForDevices >= ASKS_PER_MOMENT
+            if (givenUp && !silent) return CallStep()
+            return ask(CallSound.OnPhone, now)
+        }
+        if (asksForDevices >= ASKS_PER_MOMENT) return CallStep()
+        return waitUntil(changedAt + QUIET_MS, now) ?: ask(goal, now)
     }
 
     private fun waitUntil(time: Long, now: Long) = CallStep(lookAgainIn = time - now).takeIf { now < time }
 
     private fun ask(place: CallSound, now: Long): CallStep {
-        movesLeft--
+        requests++
+        if (place is CallSound.OnDevice) asksForDevices++
         asked = place
         askedAt = now
         unfinished = true
@@ -178,8 +188,11 @@ class CallFollower {
         /** How long a real headset may take to take over a call. */
         const val PATIENCE_MS = 2_500L
 
-        /** Ask, stop at the phone, ask, stop at the phone, ask. */
-        const val MOVES_PER_MOMENT = 5
+        /** After asking this often for a device, the call stays where it can be heard. */
+        const val ASKS_PER_MOMENT = 2
+
+        /** Stop, ask, stop, ask, stop. */
+        const val REQUESTS_PER_MOMENT = 5
     }
 }
 

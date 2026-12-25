@@ -9,11 +9,13 @@ name=io.github.mehulkumars.wearablefreedom
 package=$name.debug
 number=5550100
 mkdir -p "$out"
+touch "$out/started" # The workflow starts the emulator again when this is missing.
 failures=0
 
 say() { echo; echo "== $*"; }
 fail() {
     echo "FAILED: $*"; failures=$((failures + 1))
+    answered || adb logcat -d -v time | grep -iE 'DisconnectCause|hangup|CHUP|SET_DISC|ANR in|FATAL' | tail -n 25 | cut -c1-230
     echo "-- what the app and Android did"
     adb logcat -d -v time -s CallRouter Telecom | grep -E 'CallRouter|AudioRoute|BluetoothRoute|BluetoothState|BluetoothDevice' | tail -n 90 | cut -c1-260
     for d in watch earphones; do echo "-- $d"; tail -n 6 "$out/$d.log"; done
@@ -124,6 +126,16 @@ if [[ $healthy == no ]]; then
     kill $(jobs -p) 2> /dev/null
     exit 0
 fi
+
+for n in $(seq "${BASELINE:-0}"); do
+    say "Without the app, measured ($n)"
+    ring
+    if (( n % 2 )); then answer; else kill -USR1 $watch_process; sleep 2; fi
+    answered || echo "MEASURED: not answered"
+    sleep 6; got=$(who | xargs); echo "MEASURED: ${got:-nobody}"
+    if ! answered; then adb logcat -d -v time | grep -iE 'disconnect|hangup|CHUP|onRemove|DisconnectCause|ANR in|FATAL' | tail -n 25 | cut -c1-230; fi
+    hang_up
+done
 
 say "Link the watch, by tapping through Android's own prompt"
 adb shell pm grant "$package" android.permission.BLUETOOTH_CONNECT
