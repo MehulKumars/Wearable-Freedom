@@ -155,9 +155,9 @@ class CallFollower {
         val stop = goal == asked || place == null && asked != CallSound.OnPhone
         if (stop) {
             if (place == null) waitUntil(maxOf(changedAt, askedAt) + SILENCE_MS, now)?.let { return it }
-            // Enough. A call on the phone is better than one that nobody hears.
+            // Enough. If another device plays the call, it stays there. If nobody hears it, the phone gets it.
             givenUp = asksForDevices >= ASKS_PER_MOMENT
-            if (givenUp && !silent) return CallStep()
+            if (givenUp && sound is CallSound.OnDevice && !silent) return CallStep()
             return ask(CallSound.OnPhone, now)
         }
         if (asksForDevices >= ASKS_PER_MOMENT) return CallStep()
