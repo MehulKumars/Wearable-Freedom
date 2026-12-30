@@ -10,7 +10,6 @@ name=io.github.mehulkumars.wearablefreedom
 package=$name.debug
 number=5550100
 mkdir -p "$out"
-touch "$out/started" # The workflow starts the emulator again when this is missing.
 failures=0
 
 say() { echo; echo "== $*"; }

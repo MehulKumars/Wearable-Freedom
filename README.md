@@ -125,7 +125,9 @@ The sound is on the watch for about a second before it moves to the earphones. `
 ./gradlew testDebugUnitTest assemblePreview
 ```
 
-You need JDK 17 or newer and the Android SDK. Test builds are signed with the public key in `app/debug.keystore`, so only install them from a place you trust. The tests also draw every screen into `app/build/pictures`. Everything the demo video is made of is on the [`demo-video`](../../tree/demo-video/demo) branch.
+You need JDK 17 or newer and the Android SDK. Before a pull request, run `bash scripts/check.sh`: it is what GitHub runs, and it runs before every push once you have done `git config core.hooksPath .githooks`. The emulator tests run on GitHub every night when something changed.
+
+Test builds are signed with the public key in `app/debug.keystore`, so only install them from a place you trust. The tests also draw every screen into `app/build/pictures`. Everything the demo video is made of is on the [`demo-video`](../../tree/demo-video/demo) branch.
 
 | Folder | What is in it |
 | --- | --- |
