@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# The one check: tests, lint, all builds, and the permissions the README lists. GitHub and the push guard run exactly this.
+# It needs JDK 17 or newer and the Android SDK.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+sdk=${ANDROID_HOME:-$(sed -n 's/^sdk\.dir=//p' local.properties 2>/dev/null || true)}
+if [[ -z "$sdk" && -z "${CI:-}" ]]; then
+  echo "Not checked: there is no Android SDK here (ANDROID_HOME). GitHub checks it on the pull request, so read the result there before merging."
+  exit 0
+fi
+
+# Maven Central sometimes answers "too many requests". Only that gets another go.
+log=$(mktemp)
+for pause in 60 180 stop; do
+  if ./gradlew testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest assemblePreview 2>&1 | tee "$log"; then break; fi
+  if [[ $pause == stop ]] || ! grep -qE 'status code (429|50[0-9])|Read timed out' "$log"; then exit 1; fi
+  sleep "$pause"
+done
+
+aapt2=$(ls "$sdk"/build-tools/*/aapt2 | sort -V | tail -n 1)
+"$aapt2" dump permissions app/build/outputs/apk/preview/app-preview.apk |
+  sed -n "s/^uses-permission: name='\(.*\)'.*/\1/p" | sort | diff -u scripts/permissions.txt -
