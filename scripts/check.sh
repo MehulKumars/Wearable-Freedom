@@ -3,6 +3,13 @@
 # It needs JDK 17 or newer and the Android SDK.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+# Documentation cannot break anything here. On GitHub, build.yml asks the same script.
+if [[ -z "${CI:-}" && "$(bash scripts/changed.sh)" == skip ]]; then
+  echo "Only documentation changed since origin/main: nothing to test."
+  exit 0
+fi
+
 sdk=${ANDROID_HOME:-$(sed -n 's/^sdk\.dir=//p' local.properties 2>/dev/null || true)}
 if [[ -z "$sdk" && -z "${CI:-}" ]]; then
   echo "Not checked: there is no Android SDK here (ANDROID_HOME). GitHub checks it on the pull request, so read the result there before merging."
