@@ -132,6 +132,7 @@ if [[ $healthy == no ]]; then
     # This says nothing about the app, so it is no failure. It is no success either, so say it out loud.
     echo "::warning title=Not tested::The Bluetooth simulator did not work, so calls with two devices were not tested on this Android version"
     echo "Calls with two devices: **not tested**, because the Bluetooth simulator did not work." >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+    # shellcheck disable=SC2046 # one process number each
     kill $(jobs -p) 2> /dev/null
     exit 0
 fi
@@ -213,6 +214,7 @@ say "Logs"
 for d in watch earphones; do echo "-- $d"; cat "$out/$d.log"; tail -n 5 "$out/$d.txt"; done
 adb logcat -d >> "$out/logcat.txt"
 grep -a ' CallRouter: ' "$out/logcat.txt" | cut -c1-200 | tail -n 120
+# shellcheck disable=SC2046 # one process number each
 kill $(jobs -p) 2> /dev/null
 
 echo; echo "failures with the app: $failures"

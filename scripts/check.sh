@@ -10,6 +10,11 @@ if [[ -z "${CI:-}" && "$(bash scripts/changed.sh)" == skip ]]; then
   exit 0
 fi
 
+# Mistakes in the workflows and shell scripts, found in seconds and without the Android SDK. Each tool is used if it is
+# installed.
+if command -v shellcheck >/dev/null; then shellcheck --severity=warning scripts/*.sh scripts/emulator/*.sh .githooks/pre-push; fi
+if command -v actionlint >/dev/null; then actionlint; fi
+
 sdk=${ANDROID_HOME:-$(sed -n 's/^sdk\.dir=//p' local.properties 2>/dev/null || true)}
 if [[ -z "$sdk" && -z "${CI:-}" ]]; then
   echo "Not checked: there is no Android SDK here (ANDROID_HOME). GitHub checks it on the pull request, so read the result there before merging."
