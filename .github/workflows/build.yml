@@ -11,8 +11,9 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request stops the older run. Runs on main always finish.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -21,33 +22,52 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2 # A pull request is checked out as a merge, and its first parent is main
+          persist-credentials: false
+      # A pull request that only changes documentation has nothing to build. The job still passes, in seconds.
+      - id: look
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          build=run
+          if [[ "$EVENT" == pull_request ]]; then build=$(bash scripts/changed.sh 'HEAD^1'); fi
+          echo "Build: $build"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+      - if: steps.look.outputs.build != 'skip'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 21
-      - uses: gradle/actions/setup-gradle@v5
-      - run: bash scripts/check.sh
-      - run: |
+      - if: steps.look.outputs.build != 'skip'
+        uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+      - if: steps.look.outputs.build != 'skip'
+        run: bash scripts/check.sh
+      - if: steps.look.outputs.build != 'skip'
+        run: |
           mkdir apks
           cp app/build/outputs/apk/debug/app-debug.apk apks/
           cp app/build/outputs/apk/preview/app-preview.apk apks/
           cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk apks/
-      - uses: actions/upload-artifact@v7
+      - if: steps.look.outputs.build != 'skip'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: wearable-freedom-test-build
           path: apks/app-preview.apk
-      - uses: actions/upload-artifact@v7
+      - if: steps.look.outputs.build != 'skip'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: apks
           path: apks
           retention-days: 3
-      - uses: actions/upload-artifact@v7
+      - if: steps.look.outputs.build != 'skip'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pictures
           path: app/build/pictures
-      - if: failure()
-        uses: actions/upload-artifact@v7
+      - if: failure() && steps.look.outputs.build != 'skip'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: reports
           path: app/build/reports

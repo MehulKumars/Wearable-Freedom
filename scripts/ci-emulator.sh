@@ -90,9 +90,9 @@ call_runs_rules() {
     wait_for 20 music_is 20 || give_up "the rule for the end of a call left the volume at $(music)"
 }
 call_runs_rules
-log | grep -q 'sound=' || give_up "the app did not hear about the call"
+log | grep 'sound=' > /dev/null || give_up "the app did not hear about the call"
 history | tee "$out/history.json"; echo
-history | grep -q 'Done in' || give_up "the history does not say so"
+history | grep 'Done in' > /dev/null || give_up "the history does not say so"
 
 if (( api >= 34 )); then
     echo "== Android wakes the app for a linked device, even when the app is not running =="

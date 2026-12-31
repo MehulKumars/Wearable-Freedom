@@ -40,7 +40,8 @@ expect() {
     (( steady >= 4 )) || fail "$2"
 }
 ring() { adb logcat -d >> "$out/logcat.txt"; adb logcat -c; adb emu gsm call $number > /dev/null; sleep 4; }
-answered() { adb shell dumpsys telephony.registry | grep -q 'mCallState=2'; }
+# grep reads to the end: leaving early would break the pipe, and pipefail would call that "not found".
+answered() { adb shell dumpsys telephony.registry | grep 'mCallState=2' > /dev/null; }
 # Rings and answers, on the phone or on the watch. The simulator sometimes drops a call before it is
 # answered, which says nothing about the app, so then it rings again.
 answer_on() {
@@ -131,6 +132,7 @@ if [[ $healthy == no ]]; then
     # This says nothing about the app, so it is no failure. It is no success either, so say it out loud.
     echo "::warning title=Not tested::The Bluetooth simulator did not work, so calls with two devices were not tested on this Android version"
     echo "Calls with two devices: **not tested**, because the Bluetooth simulator did not work." >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+    # shellcheck disable=SC2046 # one process number each
     kill $(jobs -p) 2> /dev/null
     exit 0
 fi
@@ -154,7 +156,7 @@ picture 2-prompt
 for _ in 1 2 3; do adb shell input swipe 540 1500 540 1050 150; sleep 1; done
 tap "Allow|ALLOW" || true; sleep 4
 picture 3-linked
-if ! adb shell cmd appops get "$package" MANAGE_ONGOING_CALLS | grep -q allow; then
+if ! adb shell cmd appops get "$package" MANAGE_ONGOING_CALLS | grep allow > /dev/null; then
     fail "linking through the prompt"
     adb shell cmd companiondevice associate 0 "$package" "$watch" android.app.role.COMPANION_DEVICE_WATCH; sleep 3
     adb shell cmd role add-role-holder --user 0 android.app.role.COMPANION_DEVICE_WATCH "$package"; sleep 2
@@ -212,6 +214,7 @@ say "Logs"
 for d in watch earphones; do echo "-- $d"; cat "$out/$d.log"; tail -n 5 "$out/$d.txt"; done
 adb logcat -d >> "$out/logcat.txt"
 grep -a ' CallRouter: ' "$out/logcat.txt" | cut -c1-200 | tail -n 120
+# shellcheck disable=SC2046 # one process number each
 kill $(jobs -p) 2> /dev/null
 
 echo; echo "failures with the app: $failures"
