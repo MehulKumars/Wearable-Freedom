@@ -1,0 +1,19 @@
+# Once a month, one pull request per kind. A new version must be a week old first.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+    groups:
+      actions: { patterns: ['*'] }
+  # The app's libraries are raised on purpose, so only security fixes and patches are proposed.
+  - package-ecosystem: gradle
+    directory: /
+    schedule: { interval: monthly }
+    cooldown: { default-days: 7 }
+    groups:
+      libraries: { patterns: ['*'] }
+    ignore:
+      - dependency-name: '*'
+        update-types: [version-update:semver-major, version-update:semver-minor]
